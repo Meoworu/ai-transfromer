@@ -412,7 +412,7 @@ cd Toonflow-app
 docker compose up -d --build
 ```
 
-Sa unang build, ini-install ang mga dependency at binubuo ang mga kasamang node, tool, Web, at Server. Pagkatapos magsimula, buksan ang `http://127.0.0.1:3000`. Para sa remote na host, gumamit ng SSH tunnel ayon sa seksyong “Pag-access at Data” sa ibaba. Sa unang pagsisimula, inihahanda ang mga kasamang plugin at ang working directory na `myProject`.
+Sa unang build, ini-install ang mga dependency at binubuo ang mga kasamang node, tool, Web, at Server. Pagkatapos magsimula, buksan ang `http://127.0.0.1:3301`. Para sa remote na host, gumamit ng SSH tunnel ayon sa seksyong “Pag-access at Data” sa ibaba. Sa unang pagsisimula, inihahanda ang mga kasamang plugin at ang working directory na `myProject`.
 
 Nakaimbak ang mga setting, plugin, at file ng proyekto sa Docker named volume na `toonflowData`, na naka-mount sa `/app/data/` sa loob ng container. Kasama sa aktuwal na pangalan ng volume ang prefix ng proyekto sa Compose. Nananatili ang data kapag itinigil o muling binuo ang container. **Huwag gamitin ang `docker compose down -v`: binubura ng command na ito ang data volume.**
 
@@ -471,7 +471,7 @@ mkdir -p data/workspaces/myProject
 bun run start:server
 ```
 
-Kapag nakita ang “服务启动成功” (matagumpay na nagsimula ang serbisyo), buksan ang `http://127.0.0.1:3000` sa mismong server. Tumatakbo sa foreground ang command sa itaas; pindutin ang `Ctrl+C` upang ihinto ito. Para awtomatikong magsimula sa pag-boot at mapamahalaan ang proseso, tingnan ang [gabay ng Bun sa deployment gamit ang systemd](https://bun.sh/guides/ecosystem/systemd). Itakda ang working directory sa directory ng repository at gamitin bilang startup command ang buong path ng Bun na sinusundan ng `run start:server`. Gumamit ng account na may pahintulot na magbasa at magsulat sa directory na iyon.
+Kapag nakita ang “服务启动成功” (matagumpay na nagsimula ang serbisyo), buksan ang `http://127.0.0.1:3301` sa mismong server. Tumatakbo sa foreground ang command sa itaas; pindutin ang `Ctrl+C` upang ihinto ito. Para awtomatikong magsimula sa pag-boot at mapamahalaan ang proseso, tingnan ang [gabay ng Bun sa deployment gamit ang systemd](https://bun.sh/guides/ecosystem/systemd). Itakda ang working directory sa directory ng repository at gamitin bilang startup command ang buong path ng Bun na sinusundan ng `run start:server`. Gumamit ng account na may pahintulot na magbasa at magsulat sa directory na iyon.
 
 </details>
 
@@ -479,8 +479,8 @@ Kapag nakita ang “服务启动成功” (matagumpay na nagsimula ang serbisyo)
 
 ### 4.4 Pag-access at Data
 
-- Kasalukuyang ginagamit ng serbisyo ang nakapirming port na `3000`. Walang hiwalay na pagpapatunay sa pag-login ang web interface at API. Sa pag-install sa server, limitahan ang access sa port `3000` sa pamamagitan ng firewall o security group. Kailangan ng reverse proxy na may authentication para sa pampublikong access.
-- Para sa personal na remote access, patakbuhin ang `ssh -N -L 3000:127.0.0.1:3000 username@server-address` sa sarili mong computer. Panatilihing bukas ang koneksyon at pumunta sa `http://127.0.0.1:3000`. Hindi kailangang ilantad ang port `3000` ng server sa pampublikong internet.
+- Kasalukuyang ginagamit ng serbisyo ang nakapirming port na `3301`. Walang hiwalay na pagpapatunay sa pag-login ang web interface at API. Sa pag-install sa server, limitahan ang access sa port `3301` sa pamamagitan ng firewall o security group. Kailangan ng reverse proxy na may authentication para sa pampublikong access.
+- Para sa personal na remote access, patakbuhin ang `ssh -N -L 3301:127.0.0.1:3301 username@server-address` sa sarili mong computer. Panatilihing bukas ang koneksyon at pumunta sa `http://127.0.0.1:3301`. Hindi kailangang ilantad ang port `3301` ng server sa pampublikong internet.
 - Sa direktang pag-install, karaniwang nakaimbak ang mga setting, plugin, at workspace sa directory na `data/` ng repository. Sa Docker, nasa `/app/data/` ang mga ito sa loob ng data volume. Panatilihin ang buong directory kapag naglilipat o gumagawa ng backup. Pagkabukas ng pahina, piliin ang `myProject` sa workspace ng server. Gumawa ng mga subdirectory sa kaukulang `workspaces/` directory para sa iba pang proyekto.
 - Kasama ang system FFmpeg sa dalawang paraan ng pag-install. Kailangan pa ring ilagay sa interface ang mga API key para sa mga serbisyo ng modelo.
 

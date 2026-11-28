@@ -1,6 +1,12 @@
 // ACT: 一个进程一个宿主，由启动入口声明；子进程默认是独立服务，不继承宿主权限。
 let runtimeHost: "server" | "desktop" | "mobile" = "server";
 
+export function getServerPort() {
+  const port = Number(process.env.TOONFLOW_SERVER_PORT || 3301);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("TOONFLOW_SERVER_PORT 必须是 1–65535 之间的整数");
+  return port;
+}
+
 export function setRuntimeHost(host: typeof runtimeHost) {
   runtimeHost = host;
 }

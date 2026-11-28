@@ -412,7 +412,7 @@ cd Toonflow-app
 docker compose up -d --build
 ```
 
-İlk derleme bağımlılıkları kurar ve birlikte gelen düğümleri, araçları, Web’i ve Server’ı derler. Başladıktan sonra `http://127.0.0.1:3000` adresini açın. Uzak bir sunucu için aşağıdaki “Erişim ve Veriler” bölümünde anlatılan SSH tünelini kullanın. İlk başlatma, birlikte gelen eklentileri hazırlar ve `myProject` adlı bir çalışma dizini sağlar.
+İlk derleme bağımlılıkları kurar ve birlikte gelen düğümleri, araçları, Web’i ve Server’ı derler. Başladıktan sonra `http://127.0.0.1:3301` adresini açın. Uzak bir sunucu için aşağıdaki “Erişim ve Veriler” bölümünde anlatılan SSH tünelini kullanın. İlk başlatma, birlikte gelen eklentileri hazırlar ve `myProject` adlı bir çalışma dizini sağlar.
 
 Ayarlar, eklentiler ve proje dosyaları, konteyner içinde `/app/data/` konumuna bağlanan `toonflowData` adlı Docker biriminde saklanır. Gerçek birim adı Compose proje önekini de içerir. Konteyneri durdurmak veya yeniden oluşturmak verilerinizi korur. **`docker compose down -v` kullanmayın: bu komut veri birimini siler.**
 
@@ -471,7 +471,7 @@ mkdir -p data/workspaces/myProject
 bun run start:server
 ```
 
-“服务启动成功” (hizmet başarıyla başlatıldı) mesajını gördüğünüzde sunucunun kendisinde `http://127.0.0.1:3000` adresini açın. Yukarıdaki komut ön planda çalışır; durdurmak için `Ctrl+C` tuşlarına basın. Sistem açılışında başlatma ve süreç yönetimi için [Bun’ın systemd dağıtım kılavuzuna](https://bun.sh/guides/ecosystem/systemd) bakın. Çalışma dizinini depo dizini, başlatma komutunu ise Bun’ın mutlak yolunun ardından `run start:server` gelecek şekilde ayarlayın. Dizin üzerinde okuma ve yazma yetkisi olan bir kullanıcıyla çalıştırın.
+“服务启动成功” (hizmet başarıyla başlatıldı) mesajını gördüğünüzde sunucunun kendisinde `http://127.0.0.1:3301` adresini açın. Yukarıdaki komut ön planda çalışır; durdurmak için `Ctrl+C` tuşlarına basın. Sistem açılışında başlatma ve süreç yönetimi için [Bun’ın systemd dağıtım kılavuzuna](https://bun.sh/guides/ecosystem/systemd) bakın. Çalışma dizinini depo dizini, başlatma komutunu ise Bun’ın mutlak yolunun ardından `run start:server` gelecek şekilde ayarlayın. Dizin üzerinde okuma ve yazma yetkisi olan bir kullanıcıyla çalıştırın.
 
 </details>
 
@@ -479,8 +479,8 @@ bun run start:server
 
 ### 4.4 Erişim ve Veriler
 
-- Hizmet şu anda sabit `3000` portunu kullanır. Web arayüzünde ve API’de ayrı bir oturum açma doğrulaması yoktur. Sunucu kurulumlarında güvenlik duvarı veya güvenlik grubu kullanarak `3000` portuna erişimi kısıtlayın. İnternetten herkese açık erişim için kimlik doğrulama sağlayan bir ters vekil gerekir.
-- Kişisel uzaktan erişim için kendi bilgisayarınızda `ssh -N -L 3000:127.0.0.1:3000 username@server-address` komutunu çalıştırın. Bağlantıyı açık tutun ve `http://127.0.0.1:3000` adresine gidin. Sunucunun `3000` portunu internete açmanız gerekmez.
+- Hizmet şu anda sabit `3301` portunu kullanır. Web arayüzünde ve API’de ayrı bir oturum açma doğrulaması yoktur. Sunucu kurulumlarında güvenlik duvarı veya güvenlik grubu kullanarak `3301` portuna erişimi kısıtlayın. İnternetten herkese açık erişim için kimlik doğrulama sağlayan bir ters vekil gerekir.
+- Kişisel uzaktan erişim için kendi bilgisayarınızda `ssh -N -L 3301:127.0.0.1:3301 username@server-address` komutunu çalıştırın. Bağlantıyı açık tutun ve `http://127.0.0.1:3301` adresine gidin. Sunucunun `3301` portunu internete açmanız gerekmez.
 - Doğrudan kurulumda ayarlar, eklentiler ve çalışma alanları varsayılan olarak deponun `data/` dizininde saklanır. Docker’da ise veri birimi içindeki `/app/data/` konumunda bulunurlar. Taşıma veya yedekleme sırasında dizinin tamamını koruyun. Sayfayı açtıktan sonra sunucu çalışma alanında `myProject` dizinini seçin. Ek projeler için ilgili `workspaces/` dizini altında alt dizinler oluşturun.
 - Her iki kurulum yöntemi de sistem FFmpeg’ini içerir. Model hizmetlerine ait API anahtarlarını yine de arayüzden yapılandırmanız gerekir.
 

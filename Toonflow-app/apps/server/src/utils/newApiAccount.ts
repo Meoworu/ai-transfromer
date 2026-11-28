@@ -7,7 +7,7 @@ import { z } from "zod";
 import { success } from "@/lib/responseFormat";
 import { getAppOrigin } from "@/utils/mcp/control";
 import { isMobileLinkRequest } from "@/utils/mobileLink";
-import { getRuntimePlatform } from "@/lib/platform";
+import { getRuntimePlatform, getServerPort } from "@/lib/platform";
 import type { NewApiAccountConfig, NewApiLoginResult, NewApiUser } from "@/utils/channel/types";
 
 const sessionCookie = "toonflowNewApiSession";
@@ -42,8 +42,7 @@ function newApiUrl() {
     fail(503, "New API 服务地址必须使用 HTTPS 或本机 HTTP");
   }
   const runtime = getRuntimePlatform();
-  const toonflowPort = Number(process.env.TOONFLOW_SERVER_PORT || 3000);
-  if (localHttp && !runtime.desktop && !runtime.mobile && Number(url.port || 80) === toonflowPort) {
+  if (localHttp && !runtime.desktop && !runtime.mobile && Number(url.port || 80) === getServerPort()) {
     fail(503, "New API 与 Toonflow Server 不能使用同一端口，请配置 TOONFLOW_NEW_API_URL");
   }
   return url;

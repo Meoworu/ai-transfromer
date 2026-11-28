@@ -412,7 +412,7 @@ cd Toonflow-app
 docker compose up -d --build
 ```
 
-Binaan pertama memasang kebergantungan dan membina nod, alat, Web serta Server yang disertakan. Selepas perkhidmatan bermula, buka `http://127.0.0.1:3000`. Untuk hos jauh, gunakan terowong SSH seperti yang diterangkan dalam “Akses dan Data” di bawah. Permulaan pertama menyediakan pemalam yang disertakan dan direktori kerja `myProject`.
+Binaan pertama memasang kebergantungan dan membina nod, alat, Web serta Server yang disertakan. Selepas perkhidmatan bermula, buka `http://127.0.0.1:3301`. Untuk hos jauh, gunakan terowong SSH seperti yang diterangkan dalam “Akses dan Data” di bawah. Permulaan pertama menyediakan pemalam yang disertakan dan direktori kerja `myProject`.
 
 Tetapan, pemalam dan fail projek disimpan dalam volum bernama Docker `toonflowData`, yang dilekapkan pada `/app/data/` di dalam kontena. Nama sebenar volum merangkumi awalan projek Compose. Data anda kekal apabila kontena dihentikan atau dibina semula. **Jangan gunakan `docker compose down -v`: arahan ini memadamkan volum data.**
 
@@ -471,7 +471,7 @@ mkdir -p data/workspaces/myProject
 bun run start:server
 ```
 
-Apabila anda melihat “服务启动成功” (perkhidmatan berjaya dimulakan), buka `http://127.0.0.1:3000` pada pelayan itu sendiri. Arahan di atas berjalan di latar depan; tekan `Ctrl+C` untuk menghentikannya. Untuk permulaan automatik ketika but dan pengurusan proses, rujuk [panduan penggunaan systemd oleh Bun](https://bun.sh/guides/ecosystem/systemd). Tetapkan direktori kerja kepada direktori repositori, dan arahan mula kepada laluan mutlak Bun diikuti oleh `run start:server`. Jalankannya sebagai pengguna yang mempunyai kebenaran membaca dan menulis dalam direktori tersebut.
+Apabila anda melihat “服务启动成功” (perkhidmatan berjaya dimulakan), buka `http://127.0.0.1:3301` pada pelayan itu sendiri. Arahan di atas berjalan di latar depan; tekan `Ctrl+C` untuk menghentikannya. Untuk permulaan automatik ketika but dan pengurusan proses, rujuk [panduan penggunaan systemd oleh Bun](https://bun.sh/guides/ecosystem/systemd). Tetapkan direktori kerja kepada direktori repositori, dan arahan mula kepada laluan mutlak Bun diikuti oleh `run start:server`. Jalankannya sebagai pengguna yang mempunyai kebenaran membaca dan menulis dalam direktori tersebut.
 
 </details>
 
@@ -479,8 +479,8 @@ Apabila anda melihat “服务启动成功” (perkhidmatan berjaya dimulakan), 
 
 ### 4.4 Akses dan Data
 
-- Perkhidmatan ini kini menggunakan port tetap `3000`. Antara muka web dan API tidak mempunyai pengesahan log masuk yang berasingan. Untuk pemasangan pelayan, hadkan akses ke port `3000` melalui tembok api atau kumpulan keselamatan. Akses awam memerlukan proksi songsang dengan pengesahan.
-- Untuk akses jauh peribadi, jalankan `ssh -N -L 3000:127.0.0.1:3000 username@server-address` pada komputer anda sendiri. Kekalkan sambungan, kemudian lawati `http://127.0.0.1:3000`. Anda tidak perlu membuka port `3000` pelayan kepada internet awam.
+- Perkhidmatan ini kini menggunakan port tetap `3301`. Antara muka web dan API tidak mempunyai pengesahan log masuk yang berasingan. Untuk pemasangan pelayan, hadkan akses ke port `3301` melalui tembok api atau kumpulan keselamatan. Akses awam memerlukan proksi songsang dengan pengesahan.
+- Untuk akses jauh peribadi, jalankan `ssh -N -L 3301:127.0.0.1:3301 username@server-address` pada komputer anda sendiri. Kekalkan sambungan, kemudian lawati `http://127.0.0.1:3301`. Anda tidak perlu membuka port `3301` pelayan kepada internet awam.
 - Dalam pemasangan terus, tetapan, pemalam dan ruang kerja disimpan secara lalai dalam direktori `data/` repositori. Dengan Docker, semuanya disimpan pada `/app/data/` di dalam volum data. Kekalkan seluruh direktori semasa pemindahan atau sandaran. Selepas membuka halaman, pilih `myProject` dalam ruang kerja pelayan. Cipta subdirektori di bawah direktori `workspaces/` yang berkenaan untuk projek tambahan.
 - Kedua-dua kaedah pemasangan merangkumi FFmpeg sistem. Anda masih perlu mengkonfigurasikan kunci API bagi perkhidmatan model dalam antara muka.
 

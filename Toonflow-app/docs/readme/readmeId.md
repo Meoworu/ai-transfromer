@@ -412,7 +412,7 @@ cd Toonflow-app
 docker compose up -d --build
 ```
 
-Build pertama memasang dependensi dan membangun node, alat, Web, serta Server yang disertakan. Setelah berjalan, buka `http://127.0.0.1:3000`. Untuk host jarak jauh, gunakan terowongan SSH sebagaimana dijelaskan dalam bagian “Akses dan Data” di bawah. Saat pertama kali dijalankan, plugin bawaan diinisialisasi dan direktori kerja `myProject` disediakan.
+Build pertama memasang dependensi dan membangun node, alat, Web, serta Server yang disertakan. Setelah berjalan, buka `http://127.0.0.1:3301`. Untuk host jarak jauh, gunakan terowongan SSH sebagaimana dijelaskan dalam bagian “Akses dan Data” di bawah. Saat pertama kali dijalankan, plugin bawaan diinisialisasi dan direktori kerja `myProject` disediakan.
 
 Pengaturan, plugin, dan berkas proyek disimpan dalam volume bernama Docker `toonflowData`, yang dipasang di `/app/data/` di dalam kontainer. Nama volume sebenarnya menyertakan awalan proyek Compose. Menghentikan atau membangun ulang kontainer tidak menghapus data Anda. **Jangan gunakan `docker compose down -v`: perintah ini menghapus volume data.**
 
@@ -471,7 +471,7 @@ mkdir -p data/workspaces/myProject
 bun run start:server
 ```
 
-Ketika muncul “服务启动成功” (layanan berhasil dimulai), buka `http://127.0.0.1:3000` di server itu sendiri. Perintah di atas berjalan di latar depan; tekan `Ctrl+C` untuk menghentikannya. Untuk menjalankan layanan saat boot dan mengelola proses, lihat [panduan penerapan systemd Bun](https://bun.sh/guides/ecosystem/systemd). Atur direktori kerja ke direktori repositori dan perintah mulai ke jalur absolut Bun, diikuti dengan `run start:server`. Jalankan sebagai pengguna yang memiliki izin baca dan tulis untuk direktori tersebut.
+Ketika muncul “服务启动成功” (layanan berhasil dimulai), buka `http://127.0.0.1:3301` di server itu sendiri. Perintah di atas berjalan di latar depan; tekan `Ctrl+C` untuk menghentikannya. Untuk menjalankan layanan saat boot dan mengelola proses, lihat [panduan penerapan systemd Bun](https://bun.sh/guides/ecosystem/systemd). Atur direktori kerja ke direktori repositori dan perintah mulai ke jalur absolut Bun, diikuti dengan `run start:server`. Jalankan sebagai pengguna yang memiliki izin baca dan tulis untuk direktori tersebut.
 
 </details>
 
@@ -479,8 +479,8 @@ Ketika muncul “服务启动成功” (layanan berhasil dimulai), buka `http://
 
 ### 4.4 Akses dan Data
 
-- Layanan saat ini menggunakan port tetap `3000`. Antarmuka web dan API tidak memiliki autentikasi masuk tersendiri. Untuk instalasi server, batasi akses ke port `3000` melalui firewall atau grup keamanan. Akses publik memerlukan reverse proxy dengan autentikasi.
-- Untuk akses jarak jauh pribadi, jalankan `ssh -N -L 3000:127.0.0.1:3000 username@server-address` di komputer Anda sendiri. Biarkan koneksi tetap terbuka, lalu kunjungi `http://127.0.0.1:3000`. Anda tidak perlu membuka port `3000` server ke internet publik.
+- Layanan saat ini menggunakan port tetap `3301`. Antarmuka web dan API tidak memiliki autentikasi masuk tersendiri. Untuk instalasi server, batasi akses ke port `3301` melalui firewall atau grup keamanan. Akses publik memerlukan reverse proxy dengan autentikasi.
+- Untuk akses jarak jauh pribadi, jalankan `ssh -N -L 3301:127.0.0.1:3301 username@server-address` di komputer Anda sendiri. Biarkan koneksi tetap terbuka, lalu kunjungi `http://127.0.0.1:3301`. Anda tidak perlu membuka port `3301` server ke internet publik.
 - Pada instalasi langsung, pengaturan, plugin, dan ruang kerja secara bawaan disimpan dalam direktori `data/` repositori. Dengan Docker, semuanya disimpan di `/app/data/` di dalam volume data. Pertahankan seluruh direktori saat migrasi atau pencadangan. Setelah membuka halaman, pilih `myProject` di ruang kerja server. Buat subdirektori di dalam direktori `workspaces/` yang sesuai untuk proyek tambahan.
 - Kedua metode instalasi sudah menyertakan FFmpeg sistem. Anda tetap perlu mengonfigurasi kunci API layanan model melalui antarmuka.
 
