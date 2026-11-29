@@ -55,6 +55,7 @@
         <div class="promptFooter">
           <modelSelect
             :empty="!models.length"
+            modelType="media"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable

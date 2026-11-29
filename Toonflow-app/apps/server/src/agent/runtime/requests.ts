@@ -21,7 +21,7 @@ function contentHash(value: unknown) {
 
 export function configureAgentRequests(session: AgentSession, limits?: { maxRequestImageBytes?: number; maxRequestBytes?: number }, runSignal?: AbortSignal, onRetry?: (replyTo?: string) => void) {
   const configured = getRuntimeModelConfiguration(session.modelRuntime);
-  if (configured?.route) session.setAutoRetryEnabled(false);
+  if (configured?.route || configured?.managed) session.setAutoRetryEnabled(false);
   for (const value of Object.values(limits ?? {})) {
     if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0)) throw new Error("图片请求预算必须为正安全整数");
   }
@@ -102,19 +102,20 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
         if (configured?.route && (model.provider !== configured.publicProviderId || model.id !== configured.model.id)) {
           throw new Error("模型路由与当前运行时不匹配");
         }
-        const provider = configured?.route ? configured.provider : getConfiguredProviders().find(item => item?.id === model.provider);
+        const provider = configured?.route || configured?.managed ? configured.provider : getConfiguredProviders().find(item => item?.id === model.provider);
         const auth = await session.modelRuntime.getAuth(model, { apiKey: options?.apiKey, env: options?.env, signal: options?.signal });
         const apiKey = options?.apiKey ?? auth?.auth.apiKey;
         if (!configured?.route && model.provider.toLowerCase() === "toonflow" && (!provider || provider.apiKey !== apiKey)) {
           throw new Error("Toonflow 账号已变更，请重新发起请求");
         }
+        const baseFetch = configured?.transportFetch ?? options?.fetch ?? globalThis.fetch;
         const files = createFileTransport({
           apiUrl: auth?.auth.baseUrl ?? model.baseUrl,
           apiKey: apiKey ?? "",
           protocol: model.api,
           headers: Object.fromEntries([model.headers, auth?.auth.headers, options?.headers].flatMap(headers =>
             Object.entries(headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]))),
-        }, { fetch: configured?.execution ? usageTracker.fetch(options?.fetch ?? globalThis.fetch) : options?.fetch, signal: options?.signal });
+        }, { fetch: configured?.execution ? usageTracker.fetch(baseFetch) : baseFetch, signal: options?.signal });
         const maxRequestImageBytes = limits?.maxRequestImageBytes ?? provider?.maxRequestImageBytes ?? 20 * 1024 * 1024;
         const maxRequestBytes = limits?.maxRequestBytes ?? provider?.maxRequestBytes ?? 32 * 1024 * 1024;
         for (const value of [maxRequestImageBytes, maxRequestBytes]) {
@@ -245,7 +246,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
           const stream = await raceWithAbortSignal(Promise.resolve(streamFunction(model, requestContext, {
             ...options,
             apiKey,
-            ...(configured?.route ? { maxRetries: 0, maxTokens: configured.model.maxOutputTokens } : {}),
+            ...(configured?.route ? { maxRetries: 0, maxTokens: configured.model.maxOutputTokens } : configured?.managed ? { maxRetries: 0 } : {}),
             onPayload: async (payload, requestModel) => {
               try {
                 streamSignal.throwIfAborted();

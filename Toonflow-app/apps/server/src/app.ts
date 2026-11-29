@@ -91,6 +91,8 @@ export async function createApp({
   const { initializeMultiTenantRuntime, multiTenantAccess } = await import("@/utils/multiTenant/runtime");
   initializeMultiTenantRuntime(app);
   app.use(multiTenantAccess);
+  const { newApiAccountContext } = await import("@/utils/newApiAccount");
+  app.use(newApiAccountContext);
   const { initializePluginServerRuntime } = await import("@/utils/pluginServer");
   initializePluginServerRuntime(app);
   app.use("/api/pluginServer/message", express.json({ limit: "12mb" }));

@@ -2,7 +2,7 @@ import axios from "axios";
 import { normalizeLocale } from "@toonflow/i18n";
 import { computed, nextTick, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { getNodeModelKey, invalidateNodeModels, readNodeModels, subscribeNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { getNodeModelKey, invalidateNodeModels, readNodeModels, readNodeModelsAccountStatus, readNodeModelsNotice, subscribeNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
 import { canvasShortcutFields, defaultCanvasShortcuts, getShortcutBindings, isShortcutAllowed, normalizeShortcut, type CanvasShortcuts } from "@/lib/canvasShortcuts";
 import { normalizeNodeMenu, type StoredNodeMenuItem } from "@toonflow/server/nodeMenu";
 import { nodeToolPermissionsSchema } from "@toonflow/tool-canvas/runtime";
@@ -10,6 +10,7 @@ import type { ReasoningEfforts, ThinkingLevel } from "@toonflow/server/modelReas
 import type { ProviderSources } from "@toonflow/server/channel";
 import type { NewApiUser } from "@toonflow/server/channel";
 import http from "@/lib/http";
+import { isRemoteConnection } from "@/lib/platform";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
 import "element-plus/es/components/message/style/css";
 
@@ -165,18 +166,56 @@ export async function refreshToonflowProvider() {
   }
 }
 
-type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow: number; reasoningLevels: ThinkingLevel[] };
+type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow?: number; reasoningLevels: ThinkingLevel[] };
 const availableModels = ref<ResolvedAiModel[]>([]);
+// New API 目录读取失败时的原因；本地模型仍正常显示。
+export const newApiModelNotice = ref("");
 export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
+let modelAccountVersion = 0;
+
+watch(() => [newApiAccountUser.value?.id, newApiAccountUser.value?.toonflowKeyStatus] as const, ([id, status], previous) => {
+  if (previous && id === previous[0] && status === previous[1]) return;
+  modelAccountVersion++;
+  availableModels.value = [];
+  invalidateNodeModels("language");
+}, { flush: "sync" });
 
 function applyModelReasoning(models: ResolvedAiModel[]) {
   availableModels.value = models;
 }
 
+function canReadNewApiSession() {
+  return !publicWeb.value && !multiTenantEnabled.value && !isRemoteConnection && window.isSecureContext
+    && (window.location.protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
+}
+
+let confirmingAccountSession: Promise<void> | undefined;
+
+function syncNewApiAccountStatus() {
+  if (!newApiAccountUser.value || readNodeModelsAccountStatus("language") !== "signedOut") return;
+  if (!canReadNewApiSession()) {
+    newApiAccountUser.value = null;
+    return;
+  }
+  if (confirmingAccountSession) return;
+  const generation = nextNewApiAccountRequestGeneration();
+  confirmingAccountSession = http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
+    .then(user => {
+      if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = user;
+    })
+    .catch(() => {})
+    .finally(() => { confirmingAccountSession = undefined; });
+}
+
 export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
   const version = multiTenantVersion;
+  const accountVersion = modelAccountVersion;
   const models = await readNodeModels<ResolvedAiModel>("language", signal, fresh);
-  if (version === multiTenantVersion) applyModelReasoning(models);
+  if (version === multiTenantVersion && accountVersion === modelAccountVersion) {
+    applyModelReasoning(models);
+    newApiModelNotice.value = readNodeModelsNotice("language");
+    syncNewApiAccountStatus();
+  }
 }
 
 subscribeNodeModels(type => {
@@ -193,7 +232,13 @@ export async function loadSettings() {
   }
   settings.value = data.data;
   settingsRevision = headers["x-toonflow-settings-revision"] === undefined ? undefined : Number(headers["x-toonflow-settings-revision"]);
-  await refreshModelChoices();
+  if (canReadNewApiSession()) {
+    const generation = nextNewApiAccountRequestGeneration();
+    await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
+      .then(user => { if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = user; })
+      .catch(() => {});
+  }
+  await refreshModelChoices().catch(() => {});
   // 等初始化引发的监听执行完，再允许自动保存。
   await nextTick();
   settingsReady = true;

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 
 	"gorm.io/gorm"
 )
@@ -76,6 +77,42 @@ func (mi *Model) MatchesName(name string) bool {
 
 // resolveModelMetadata preserves catalog precedence: exact, prefix, suffix,
 // then contains. The first matching record within a rule type wins.
+// ExplicitChatCompletionModels returns the names whose model metadata declares
+// an OpenAI chat completions endpoint. Channel defaults never count, because
+// they mark most channels as OpenAI-compatible whatever the model does.
+func ExplicitChatCompletionModels(names []string) (map[string]bool, error) {
+	var records []Model
+	if err := DB.Find(&records).Error; err != nil {
+		return nil, err
+	}
+	explicit := make(map[string]bool)
+	for name, meta := range resolveModelMetadata(records, names) {
+		if meta.Status != 1 || strings.TrimSpace(meta.Endpoints) == "" {
+			continue
+		}
+		var raw map[string]any
+		if err := common.Unmarshal([]byte(meta.Endpoints), &raw); err != nil {
+			continue
+		}
+		// The relay always sends Toonflow generation to POST /v1/chat/completions,
+		// so a custom endpoint counts only when it declares exactly that route.
+		path, method := "", "POST"
+		switch value := raw[string(constant.EndpointTypeOpenAI)].(type) {
+		case string:
+			path = value
+		case map[string]any:
+			path, _ = value["path"].(string)
+			if m, ok := value["method"].(string); ok {
+				method = strings.ToUpper(strings.TrimSpace(m))
+			}
+		}
+		if method == "POST" && strings.TrimSpace(path) == "/v1/chat/completions" {
+			explicit[name] = true
+		}
+	}
+	return explicit, nil
+}
+
 func resolveModelMetadata(records []Model, names []string) map[string]*Model {
 	resolved := make(map[string]*Model)
 	for i := range records {

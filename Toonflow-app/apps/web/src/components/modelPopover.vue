@@ -22,10 +22,13 @@
       </template>
       <el-form class="modelOptions" labelPosition="top">
         <el-form-item label="模型">
-          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="请先在设置中添加模型" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
+          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" :noDataText="newApiModelNotice ? `New API 模型暂不可用：${newApiModelNotice}` : '请先在设置中添加模型'" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModelChoice?.providerId" /></template>
-            <template v-if="!modelChoices.length && !multiTenantEnabled && !toonflowAccountToken && openSettingsPanel" #empty>
+            <template v-if="modelChoices.length && showLoginGuide" #header>
+              <modelLoginGuide @login="visible = false" />
+            </template>
+            <template v-if="!modelChoices.length && showLoginGuide" #empty>
               <modelLoginGuide @login="visible = false" />
             </template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
@@ -37,6 +40,9 @@
               </el-option>
             </el-option-group>
           </el-select>
+        </el-form-item>
+        <el-form-item v-if="newApiModelNotice">
+          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${newApiModelNotice}`" description="其他已配置的模型不受影响；可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
         </el-form-item>
         <el-form-item v-if="reasoningLevels.length" label="思考强度">
           <div class="reasoningSettings">
@@ -61,7 +67,7 @@ import { modelIcon } from "@toonflow/model-icons";
 import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { modelChoices, multiTenantEnabled, refreshModelChoices, toonflowAccountToken } from "@/stores/settings";
+import { modelChoices, multiTenantEnabled, newApiAccountUser, newApiModelNotice, refreshModelChoices } from "@/stores/settings";
 import modelLoginGuide from "./modelLoginGuide.vue";
 
 const selectedModel = defineModel<string>({ default: "" });
@@ -69,6 +75,7 @@ const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const props = withDefaults(defineProps<{ active?: boolean; disabled?: boolean }>(), { active: true, disabled: false });
 const visible = ref(false);
 const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
+const showLoginGuide = computed(() => !multiTenantEnabled.value && !newApiAccountUser.value && Boolean(openSettingsPanel));
 const reasoningId = useId();
 const reasoningLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const selectedModelChoice = useNodeModelSelection(modelChoices, selectedModel);

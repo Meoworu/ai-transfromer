@@ -100,6 +100,7 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.GET("/self", controller.GetSelf)
 				selfRoute.GET("/self/integrations/toonflow/token", controller.GetToonflowIntegrationTokenStatus)
 				selfRoute.POST("/self/integrations/toonflow/token", middleware.TokenOperationAudit(), middleware.UserCriticalRateLimit("integration-key"), controller.EnsureToonflowIntegrationToken)
+				selfRoute.GET("/self/integrations/toonflow/models", middleware.ToonflowIntegrationTokenAuth(), controller.ListToonflowModels)
 				selfRoute.GET("/models", controller.GetUserModels)
 				selfRoute.PUT("/self", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.UpdateSelf)
 				selfRoute.DELETE("/self", middleware.DisableCache(), controller.DeleteSelf)

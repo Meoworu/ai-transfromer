@@ -3,5 +3,6 @@ import { success } from "@/lib/responseFormat";
 import u from "@/utils";
 
 export default Router().get("/", async (_req, res) => {
-  res.json(success(await u.ai.listAiModels()));
+  const { models, newApi } = await u.ai.listAiModelsWithStatus();
+  res.set("Cache-Control", "no-store").json({ ...success(models), ...(newApi ? { newApi } : {}) });
 });

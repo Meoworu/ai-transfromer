@@ -10,13 +10,16 @@
       </template>
       <el-form class="modelOptions" labelPosition="top" @submit.prevent>
         <el-form-item label="模型">
-          <el-select :modelValue="selected ? modelValue : ''" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '请先在 Toonflow 设置中添加文本模型'" @update:modelValue="select">
+          <modelSelect :modelValue="selected ? modelValue : ''" :empty="!groups.length" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '请先在 Toonflow 设置中添加文本模型'" @update:modelValue="select" @login="visible = false">
             <el-option-group v-for="group in groups" :key="group.id" :label="group.label">
               <el-option v-for="model in group.models" :key="model.key" :label="model.label" :value="model.key">
                 <modelLabel :label="model.label" :providerId="model.providerId" :modelId="model.modelId" />
               </el-option>
             </el-option-group>
-          </el-select>
+          </modelSelect>
+        </el-form-item>
+        <el-form-item v-if="catalogNotice">
+          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${catalogNotice}`" description="其他已配置的模型不受影响；可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
         </el-form-item>
         <el-form-item v-if="levels.length" label="思考强度">
           <div class="reasoningGrid" role="radiogroup" aria-label="思考强度" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
@@ -33,10 +36,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
-import { ElButton, ElForm, ElFormItem, ElOption, ElOptionGroup, ElPopover, ElSelect } from "element-plus";
+import { computed, onScopeDispose, ref, useId, watch } from "vue";
+import { ElAlert, ElButton, ElForm, ElFormItem, ElOption, ElOptionGroup, ElPopover } from "element-plus";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
+import { readNodeModelsNotice, subscribeNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
+import modelSelect from "@toonflow/node-shared/modelSelect";
 import type { ThinkingLevel } from "../singleAgent";
 
 /**
@@ -49,6 +54,13 @@ const emit = defineEmits<{ open: [] }>();
 const modelValue = defineModel<string>({ default: "" });
 const thinking = defineModel<ThinkingLevel | "">("thinking", { default: "" });
 const visible = ref(false);
+const catalogNotice = ref(readNodeModelsNotice("language"));
+onScopeDispose(subscribeNodeModels(type => {
+  if (type === "language") catalogNotice.value = readNodeModelsNotice("language");
+}));
+watch(() => [props.models.length, props.loading], () => {
+  catalogNotice.value = readNodeModelsNotice("language");
+});
 const radioName = useId();
 const labels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const keyed = computed(() => props.models.map(model => ({ ...model, key: JSON.stringify([model.providerId, model.modelId]) })));

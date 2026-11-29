@@ -135,6 +135,43 @@ func UserAuth() func(c *gin.Context) {
 	}
 }
 
+// ToonflowIntegrationTokenAuth binds the browser session to its server-owned
+// integration token, then applies the ordinary relay token checks.
+func ToonflowIntegrationTokenAuth() func(c *gin.Context) {
+	return func(c *gin.Context) {
+		if _, ok := GetSessionAuthIdentity(c); !ok {
+			abortWithWebMessage(c, http.StatusUnauthorized, "AUTH_SESSION_REQUIRED", common.NewMessage(accessTokenSessionRequiredMsg))
+			return
+		}
+		token, err := model.GetUserIntegrationToken(c.GetInt("id"), model.ToonflowIntegrationID)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Toonflow integration key is unavailable"))
+			} else {
+				common.ApiErrorStatus(c, http.StatusInternalServerError, common.NewMessage("Database error"))
+			}
+			c.Abort()
+			return
+		}
+		if token.IntegrationId == nil || *token.IntegrationId != model.ToonflowIntegrationID || token.UserId != c.GetInt("id") {
+			common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Toonflow integration key is unavailable"))
+			c.Abort()
+			return
+		}
+		// TokenAuth may replace Authorization from alternate relay credentials.
+		// This endpoint must always authenticate with the session-owned key.
+		c.Request.Header.Del("Sec-WebSocket-Protocol")
+		c.Request.Header.Del("x-api-key")
+		c.Request.Header.Del("x-goog-api-key")
+		c.Request.Header.Del("mj-api-secret")
+		query := c.Request.URL.Query()
+		query.Del("key")
+		c.Request.URL.RawQuery = query.Encode()
+		c.Request.Header.Set("Authorization", "Bearer "+token.GetFullKey())
+		TokenAuth()(c)
+	}
+}
+
 func AdminAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
 		authHelper(c, common.RoleAdminUser)

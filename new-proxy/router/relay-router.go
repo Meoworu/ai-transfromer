@@ -68,6 +68,32 @@ func SetRelayRouter(router *gin.Engine) {
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
+	toonflowRelayRouter := router.Group("/api/user/self/integrations/toonflow")
+	toonflowRelayRouter.Use(
+		middleware.RouteTag("relay"),
+		middleware.DisableCache(),
+		middleware.AccessTokenAudit(),
+		middleware.SystemPerformanceCheck(),
+		middleware.UserAuth(),
+		middleware.ToonflowIntegrationTokenAuth(),
+		func(c *gin.Context) {
+			originalPath, originalRawPath := c.Request.URL.Path, c.Request.URL.RawPath
+			c.Request.URL.Path = "/v1/chat/completions"
+			c.Request.URL.RawPath = ""
+			c.Request.URL.RawQuery = ""
+			defer func() {
+				c.Request.URL.Path, c.Request.URL.RawPath = originalPath, originalRawPath
+			}()
+			c.Next()
+		},
+		middleware.ModelRequestRateLimit(),
+		middleware.Distribute(),
+	)
+	{
+		toonflowRelayRouter.POST("/chat/completions", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatOpenAI)
+		})
+	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(middleware.RouteTag("relay"))
 	relayV1Router.Use(middleware.SystemPerformanceCheck())

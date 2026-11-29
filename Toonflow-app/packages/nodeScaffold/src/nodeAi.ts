@@ -5,7 +5,7 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 import type { MediaGenerationRequest, MediaModel } from "@toonflow/tools-scaffold/runtime";
 import type { NodeOutput } from "./values";
 import { readNodeModels, subscribeNodeModels } from "./modelCatalog";
-export { invalidateNodeModels, readNodeModels, subscribeNodeModels } from "./modelCatalog";
+export { invalidateNodeModels, readNodeModels, readNodeModelsAccountStatus, readNodeModelsNotice, subscribeNodeModels, type CatalogAccountStatus } from "./modelCatalog";
 
 export type NodeAiModel = {
   providerId: string;

@@ -9,10 +9,13 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/plugins"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -144,6 +147,182 @@ func TestGeminiRelayHandsLongRunningPredictionToPluginRoute(t *testing.T) {
 			assert.Contains(t, recorder.Body.String(), `"code":"model_not_found"`)
 		})
 	}
+}
+
+func TestToonflowManagedModelsAndChatCompletions(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, i18n.Init())
+	ratio_setting.InitRatioSettings()
+	require.NoError(t, model.DB.AutoMigrate(
+		&model.UserSession{},
+		&model.UserAccessToken{},
+		&model.AuditLog{},
+		&model.Option{},
+		&model.IntegrationTokenBinding{},
+		&model.UserSubscription{},
+		&model.SubscriptionPreConsumeRecord{},
+		&model.QuotaData{},
+		&model.Channel{},
+		&model.Log{},
+		&model.Model{},
+	))
+	previousSecret := common.SessionSecret
+	previousMemory, previousLog, previousBatch, previousTimeout := common.MemoryCacheEnabled, common.LogConsumeEnabled, common.BatchUpdateEnabled, constant.StreamingTimeout
+	common.SessionSecret = "toonflow-managed-relay-test-secret"
+	common.MemoryCacheEnabled, common.LogConsumeEnabled, common.BatchUpdateEnabled, constant.StreamingTimeout = true, true, false, 30
+	t.Cleanup(func() {
+		common.SessionSecret = previousSecret
+		common.MemoryCacheEnabled, common.LogConsumeEnabled, common.BatchUpdateEnabled, constant.StreamingTimeout = previousMemory, previousLog, previousBatch, previousTimeout
+		model.InvalidatePricingCache()
+	})
+	service.InitHttpClient()
+
+	var upstreamPath, upstreamAuth string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamPath = r.URL.Path
+		upstreamAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: {\"id\":\"chatcmpl-tf\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"hello\"}}]}\n\n")
+		_, _ = fmt.Fprint(w, "data: {\"id\":\"chatcmpl-tf\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7}}\n\n")
+		_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	t.Cleanup(upstream.Close)
+
+	baseURL := upstream.URL
+	channel := model.Channel{
+		Type:    constant.ChannelTypeOpenAI,
+		Name:    "toonflow-test-openai",
+		Key:     "sk-upstream-channel-secret",
+		Status:  common.ChannelStatusEnabled,
+		BaseURL: &baseURL,
+		Models:  "gpt-4o-mini,gpt-4.1,text-embedding-3-small,voice-alias",
+		Group:   "default",
+	}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	require.NoError(t, channel.AddAbilities(model.DB))
+	model.InitChannelCache()
+	model.InvalidatePricingCache()
+
+	patSecret := "toonflow-legacy-pat"
+	require.NoError(t, model.EnsureLegacyAccessTokenRetireAt(1))
+	user := model.User{
+		Username:    "toonflow-user",
+		Password:    "placeholder",
+		Role:        common.RoleCommonUser,
+		Status:      common.UserStatusEnabled,
+		Group:       "default",
+		Quota:       500000,
+		AuthVersion: 1,
+		AccessToken: &patSecret,
+		AffCode:     "tf-user",
+	}
+	require.NoError(t, model.DB.Create(&user).Error)
+	bundle, err := service.CreateLoginSession(user.Id, "password", "127.0.0.1", "toonflow-test")
+	require.NoError(t, err)
+	suffix, err := common.GenerateRandomCharsKey(43)
+	require.NoError(t, err)
+	rawPAT := model.AccessTokenPrefix + suffix
+	patRecord := model.UserAccessToken{Name: "tf-pat", TokenHash: model.AccessTokenFingerprint(rawPAT), TokenHint: model.AccessTokenHint(rawPAT)}
+	require.NoError(t, patRecord.SetScopes([]string{"profile:read"}))
+	require.NoError(t, model.CreateUserAccessToken(user.Id, &patRecord, service.AccessTokenMaxPerUser))
+
+	engine := gin.New()
+	SetApiRouter(engine)
+	SetRelayRouter(engine)
+
+	// Without integration key binding, both catalog and chat completions reject with 403.
+	modelsReq := httptest.NewRequest(http.MethodGet, "/api/user/self/integrations/toonflow/models", nil)
+	modelsReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	modelsRec := httptest.NewRecorder()
+	engine.ServeHTTP(modelsRec, modelsReq)
+	assert.Equal(t, http.StatusForbidden, modelsRec.Code)
+
+	chatBody := `{"model":"gpt-4o-mini","stream":true,"messages":[{"role":"user","content":"hi"}]}`
+	chatReq := httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/chat/completions", strings.NewReader(chatBody))
+	chatReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	chatReq.Header.Set("Content-Type", "application/json")
+	chatRec := httptest.NewRecorder()
+	engine.ServeHTTP(chatRec, chatReq)
+	assert.Equal(t, http.StatusForbidden, chatRec.Code)
+
+	// Scoped PAT cannot access session-only Toonflow integration endpoints.
+	patReq := httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/chat/completions", strings.NewReader(chatBody))
+	patReq.Header.Set("Authorization", "Bearer "+rawPAT)
+	patReq.Header.Set("Content-Type", "application/json")
+	patRec := httptest.NewRecorder()
+	engine.ServeHTTP(patRec, patReq)
+	assert.Equal(t, http.StatusForbidden, patRec.Code)
+	assert.Contains(t, patRec.Body.String(), "AUTH_SESSION_REQUIRED")
+
+	// Provision Toonflow integration token and restrict its model whitelist to gpt-4o-mini.
+	boundToken, err := model.EnsureUserIntegrationToken(user.Id, model.ToonflowIntegrationID, "Toonflow", "default")
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Model(boundToken).Updates(map[string]any{
+		"model_limits_enabled": true,
+		"model_limits":         "gpt-4o-mini,text-embedding-3-small,voice-alias",
+	}).Error)
+	// Only an explicitly declared chat completions endpoint makes a model selectable;
+	// the aliased voice model inherits the channel's default OpenAI endpoint but has no declaration.
+	require.NoError(t, model.DB.Create(&model.Model{
+		ModelName: "gpt-4o-mini", Status: 1, NameRule: model.NameRuleExact,
+		Endpoints: `{"openai":{"path":"/v1/chat/completions","method":"POST"}}`,
+	}).Error)
+	// A custom openai endpoint that points elsewhere cannot serve Toonflow generation.
+	require.NoError(t, model.DB.Create(&model.Model{
+		ModelName: "voice-alias", Status: 1, NameRule: model.NameRuleExact,
+		Endpoints: `{"openai":{"path":"/v1/audio/speech","method":"POST"}}`,
+	}).Error)
+	model.InvalidatePricingCache()
+
+	// Catalog lists only text models allowed by the bound key and ignores alternate key headers.
+	modelsReq = httptest.NewRequest(http.MethodGet, "/api/user/self/integrations/toonflow/models?key=forged", nil)
+	modelsReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	modelsReq.Header.Set("x-api-key", "sk-forged")
+	modelsRec = httptest.NewRecorder()
+	engine.ServeHTTP(modelsRec, modelsReq)
+	require.Equal(t, http.StatusOK, modelsRec.Code, modelsRec.Body.String())
+	var catalogResp struct {
+		Success bool `json:"success"`
+		Data    []struct {
+			ModelID      string   `json:"model_id"`
+			Protocol     string   `json:"protocol"`
+			Capabilities []string `json:"capabilities"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(modelsRec.Body.Bytes(), &catalogResp))
+	require.True(t, catalogResp.Success)
+	require.Len(t, catalogResp.Data, 1)
+	assert.Equal(t, "gpt-4o-mini", catalogResp.Data[0].ModelID)
+	assert.Equal(t, "openai-completions", catalogResp.Data[0].Protocol)
+	assert.Equal(t, []string{"textToText"}, catalogResp.Data[0].Capabilities)
+
+	// Disallowed model is rejected by Distribute using the bound token's model whitelist.
+	forbiddenReq := httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/chat/completions", strings.NewReader(`{"model":"gpt-4.1","messages":[{"role":"user","content":"hi"}]}`))
+	forbiddenReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	forbiddenReq.Header.Set("Content-Type", "application/json")
+	forbiddenRec := httptest.NewRecorder()
+	engine.ServeHTTP(forbiddenRec, forbiddenReq)
+	assert.Equal(t, http.StatusForbidden, forbiddenRec.Code)
+
+	// Permitted model streams SSE via /v1/chat/completions upstream using the channel key.
+	chatReq = httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/chat/completions?key=forged", strings.NewReader(chatBody))
+	chatReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	chatReq.Header.Set("x-api-key", "sk-forged")
+	chatReq.Header.Set("Accept-Encoding", "gzip")
+	chatReq.Header.Set("Content-Type", "application/json")
+	chatRec = httptest.NewRecorder()
+	engine.ServeHTTP(chatRec, chatReq)
+	require.Equal(t, http.StatusOK, chatRec.Code, chatRec.Body.String())
+	assert.Equal(t, "/v1/chat/completions", upstreamPath)
+	assert.Equal(t, "Bearer sk-upstream-channel-secret", upstreamAuth)
+	assert.Empty(t, chatRec.Header().Get("Content-Encoding"))
+	assert.Contains(t, chatRec.Body.String(), `"content":"hello"`)
+	assert.NotContains(t, chatRec.Body.String(), boundToken.Key)
+
+	var consumeLog model.Log
+	require.NoError(t, model.LOG_DB.Where("user_id = ? AND token_id = ?", user.Id, boundToken.Id).First(&consumeLog).Error)
+	assert.Equal(t, "gpt-4o-mini", consumeLog.ModelName)
+	assert.Positive(t, consumeLog.Quota)
 }
 
 func setupRelayRouterTestDB(t *testing.T) {

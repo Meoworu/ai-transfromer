@@ -1,5 +1,6 @@
+export type CatalogAccountStatus = "ok" | "signedOut" | "error";
 type ModelType = "language" | "media";
-type CatalogEntry = { models?: unknown[]; pending?: Promise<unknown[]>; expires: number };
+type CatalogEntry = { models?: unknown[]; pending?: Promise<unknown[]>; expires: number; notice?: string; accountStatus?: CatalogAccountStatus };
 type CatalogState = { entries: Map<ModelType, CatalogEntry>; listeners: Set<(type: ModelType) => void> };
 
 const catalogKey = Symbol.for("toonflow.modelCatalog.v1");
@@ -44,25 +45,40 @@ export function invalidateNodeModels(type: ModelType) {
   announce(type);
 }
 
+export function readNodeModelsNotice(type: ModelType) {
+  return catalog.entries.get(type)?.notice ?? "";
+}
+
+export function readNodeModelsAccountStatus(type: ModelType) {
+  return catalog.entries.get(type)?.accountStatus;
+}
+
 export async function readNodeModels<T>(type: ModelType, signal?: AbortSignal, fresh = false): Promise<T[]> {
   signal?.throwIfAborted();
   let entry = catalog.entries.get(type);
   if (!entry || !entry.pending && (fresh || entry.expires <= Date.now())) {
     const previous = entry?.models;
+    const previousNotice = entry?.notice;
+    const previousStatus = entry?.accountStatus;
     const expired = !!entry && entry.expires <= Date.now();
-    const next: CatalogEntry = { models: previous, expires: Infinity };
+    const next: CatalogEntry = { models: previous, expires: Infinity, notice: previousNotice, accountStatus: previousStatus };
     catalog.entries.set(type, next);
     next.pending = fetch(type === "language" ? "/api/ai/models" : "/api/ai/media/models", {
       cache: "no-store", headers: { "x-toonflow-workspace": "1" }, signal: AbortSignal.timeout(15000),
     }).then(async response => {
       const result = await response.json();
       if (!response.ok || result.code !== 200 || !Array.isArray(result.data)) throw new Error(result.message || "读取模型失败，请稍后重试");
+      const status = result.newApi?.status;
+      next.accountStatus = status === "ok" || status === "signedOut" || status === "error" ? status : undefined;
+      next.notice = next.accountStatus === "error" && typeof result.newApi.message === "string" ? result.newApi.message : undefined;
       return result.data as unknown[];
     }).then(models => {
       next.models = models;
       next.pending = undefined;
       next.expires = Date.now() + catalogLifetime;
-      if (catalog.entries.get(type) === next && previous && (expired || JSON.stringify(previous) !== JSON.stringify(models))) announce(type);
+      const statusChanged = next.accountStatus !== previousStatus && (previous !== undefined || next.accountStatus === "signedOut");
+      if (catalog.entries.get(type) === next
+        && ((previous && (expired || JSON.stringify(previous) !== JSON.stringify(models))) || next.notice !== previousNotice || statusChanged)) announce(type);
       return models;
     }).catch(cause => {
       if (catalog.entries.get(type) === next) {

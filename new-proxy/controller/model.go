@@ -230,7 +230,7 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 	}, nil
 }
 
-func ListModels(c *gin.Context, modelType int) {
+func getUserOpenAIModels(c *gin.Context) ([]dto.OpenAIModels, error) {
 	acceptUnsetRatioModel := operation_setting.SelfUseModeEnabled
 	if !acceptUnsetRatioModel {
 		userId := c.GetInt("id")
@@ -245,11 +245,7 @@ func ListModels(c *gin.Context, modelType int) {
 	userModelNames := make([]string, 0)
 	groups, err := getModelListGroups(c)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": "get user group failed",
-		})
-		return
+		return nil, err
 	}
 	ownerGroups := groups.ownerGroups
 	modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
@@ -284,6 +280,18 @@ func ListModels(c *gin.Context, modelType int) {
 	userOpenAiModels := make([]dto.OpenAIModels, 0, len(userModelNames))
 	for _, modelName := range userModelNames {
 		userOpenAiModels = append(userOpenAiModels, buildOpenAIModel(modelName, ownerByModel))
+	}
+	return userOpenAiModels, nil
+}
+
+func ListModels(c *gin.Context, modelType int) {
+	userOpenAiModels, err := getUserOpenAIModels(c)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "get user group failed",
+		})
+		return
 	}
 
 	switch modelType {
@@ -328,6 +336,57 @@ func ListModels(c *gin.Context, modelType int) {
 			"object":  "list",
 		})
 	}
+}
+
+type ToonflowModel struct {
+	ModelID      string   `json:"model_id"`
+	DisplayName  string   `json:"display_name"`
+	Provider     string   `json:"provider"`
+	Protocol     string   `json:"protocol"`
+	Capabilities []string `json:"capabilities"`
+}
+
+func isToonflowTextModel(item dto.OpenAIModels) bool {
+	if !slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeOpenAI) ||
+		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeImageGeneration) ||
+		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeEmbeddings) ||
+		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeJinaRerank) ||
+		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeOpenAIVideo) {
+		return false
+	}
+	return true
+}
+
+func ListToonflowModels(c *gin.Context) {
+	model.GetPricing()
+	models, err := getUserOpenAIModels(c)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "get user group failed"})
+		return
+	}
+	names := make([]string, 0, len(models))
+	for _, item := range models {
+		names = append(names, item.Id)
+	}
+	// Only models whose metadata explicitly declares a chat completions
+	// endpoint are offered; channel defaults mark almost everything as OpenAI.
+	explicit, err := model.ExplicitChatCompletionModels(names)
+	if err != nil {
+		common.SysLog(common.LogText("ExplicitChatCompletionModels error: %v", err))
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "load model metadata failed"})
+		return
+	}
+	items := make([]ToonflowModel, 0, len(models))
+	for _, item := range models {
+		if !explicit[item.Id] || !isToonflowTextModel(item) {
+			continue
+		}
+		items = append(items, ToonflowModel{
+			ModelID: item.Id, DisplayName: item.Id, Provider: item.OwnedBy,
+			Protocol: "openai-completions", Capabilities: []string{"textToText"},
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": items})
 }
 
 func ChannelListModels(c *gin.Context) {

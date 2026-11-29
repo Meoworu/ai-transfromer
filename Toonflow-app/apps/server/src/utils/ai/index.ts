@@ -13,11 +13,24 @@ import { readDocument } from "@/utils/documents";
 import { getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, providerSchema } from "@/utils/ai/provider";
 import { modelGateway, requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { createBillingUsageTracker } from "@/utils/ai/billingUsage";
+import { readCurrentToonflowModels, resolveToonflowModel } from "@/utils/newApiAccount";
 
 export { fetchProviderModels } from "@/utils/ai/models";
 export { accountProviderSchema, getAccountProvider, getAccountToken, getConfiguredProviders, getModelLimits, getModelReasoning, providerSchema, reasoningEffortsSchema } from "@/utils/ai/provider";
 
 export async function getConfiguredModel(providerId: string, modelId: string) {
+  if (providerId === "newApi") {
+    requireDirectModelAccess();
+    const resolved = await resolveToonflowModel(modelId);
+    const limits = getModelLimits(resolved.upstreamProviderId, resolved.model);
+    return {
+      provider: resolved.provider as z.infer<typeof providerSchema>,
+      model: { ...resolved.model, ...getModelReasoning(resolved.upstreamProviderId, resolved.model, resolved.provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
+      baseUrl: resolved.baseUrl, execution: undefined, route: undefined, revision: undefined,
+      managed: true, transportFetch: resolved.transportFetch as typeof fetch | undefined,
+      publicProviderId: providerId, publicModelId: modelId,
+    };
+  }
   const execution = modelGateway.enabled() ? await modelGateway.resolve("text", providerId, modelId) : undefined;
   const resolved = execution?.upstream;
   const parsed = providerSchema.safeParse(resolved?.provider ?? getConfiguredProviders().find(item => item?.id === providerId));
@@ -34,15 +47,50 @@ export async function getConfiguredModel(providerId: string, modelId: string) {
   return {
     provider,
     model: { ...model, label: execution?.route.label ?? model.label, ...getModelReasoning(upstreamProviderId, model, provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
-    baseUrl, execution, route: execution?.route, revision: execution?.revision, publicProviderId: providerId, publicModelId: modelId,
+    baseUrl, execution, route: execution?.route, revision: execution?.revision,
+    managed: false, transportFetch: undefined as typeof fetch | undefined,
+    publicProviderId: providerId, publicModelId: modelId,
   };
 }
 
 export type ConfiguredModel = Awaited<ReturnType<typeof getConfiguredModel>>;
 
+export type NewApiModelStatus = { status: "ok" | "signedOut" | "error"; message?: string };
+
 export async function listAiModels() {
   if (modelGateway.enabled()) return modelGateway.catalog(["text"]);
-  return getConfiguredProviders().flatMap(item => {
+  return listLocalModels();
+}
+
+// ACT: New API 目录失败只体现在 newApi 状态里，本地已配置的模型照常返回。
+export async function listAiModelsWithStatus() {
+  if (modelGateway.enabled()) return { models: await modelGateway.catalog(["text"]), newApi: undefined };
+  let newApiItems: Awaited<ReturnType<typeof readCurrentToonflowModels>> = null;
+  let newApi: NewApiModelStatus = { status: "signedOut" };
+  try {
+    newApiItems = await readCurrentToonflowModels();
+    if (newApiItems) newApi = { status: "ok" };
+  } catch (error) {
+    newApi = { status: "error", message: error instanceof Error && error.message ? error.message : "读取 New API 模型目录失败" };
+  }
+  return { models: listLocalModels(newApiItems), newApi };
+}
+
+function listLocalModels(newApiItems: Awaited<ReturnType<typeof readCurrentToonflowModels>> = null) {
+  const managedModels = (newApiItems ?? [])
+    .filter(item => item.protocol === "openai-completions" && item.capabilities.includes("textToText"))
+    .map(item => {
+      const model = { id: item.model_id, label: item.display_name };
+      const upstreamProviderId = item.provider || "newApi";
+      const limits = getModelLimits(upstreamProviderId, model);
+      return {
+        providerId: "newApi", providerLabel: "New API", protocol: "openai-completions" as const,
+        modelId: item.model_id, label: item.display_name,
+        contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens,
+        reasoningLevels: getModelReasoning(upstreamProviderId, model, "openai-completions").reasoningLevels,
+      };
+    });
+  return [...managedModels, ...getConfiguredProviders().flatMap(item => {
     const parsed = providerSchema.extend({ id: z.string().min(1), label: z.string() }).safeParse(item);
     if (!parsed.success) return [];
     const provider = parsed.data;
@@ -54,7 +102,7 @@ export async function listAiModels() {
         reasoningLevels: getModelReasoning(provider.id, model, provider.protocol).reasoningLevels,
       };
     });
-  });
+  })];
 }
 
 export function publicAiMessage(configured: ConfiguredModel, message: AssistantMessage, usageKnown = true) {
@@ -199,8 +247,9 @@ export function streamAi(
     maxTokens: configuredModel.maxOutputTokens,
   };
   const usageTracker = createBillingUsageTracker(provider.protocol);
+  const baseFetch = configured.transportFetch ?? globalThis.fetch;
   const files = createFileTransport({ ...provider, apiUrl: baseUrl }, {
-    signal, ...(configured.route ? { fetch: usageTracker.fetch(globalThis.fetch) } : {}),
+    signal, fetch: configured.route ? usageTracker.fetch(baseFetch) : baseFetch,
   });
   const requestContext = configured.route ? {
     ...context,
@@ -216,7 +265,7 @@ export function streamAi(
     signal,
     ...(configured.route ? { maxTokens: configuredModel.maxOutputTokens } : {}),
     // 此入口没有 AgentSession，仅重试尚未交付响应的请求，已输出的流不能直接拼接重放。
-    maxRetries: configured.route ? 0 : 3,
+    maxRetries: configured.route || configured.managed ? 0 : 3,
     fetch: Object.assign((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
       if (!configured.execution) requireDirectModelAccess();
       return files.fetch(input, init);
