@@ -663,4 +663,77 @@ describe('metadata editing', () => {
     )
     client.clear()
   })
+
+  it('saves and clears custom node capabilities on model metadata', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/models/7') {
+        return { data: { success: true, data: model } }
+      }
+      return { data: { success: true, data: { items: [] } } }
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockImplementation(async (_url, payload) => ({
+        data: { success: true, data: { ...model, ...(payload as object) } },
+      }))
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 100 })
+    render(
+      <QueryClientProvider client={client}>
+        <ModelsProvider>
+          <ModelMutateDrawer open onOpenChange={() => {}} currentRow={model} />
+        </ModelsProvider>
+      </QueryClientProvider>
+    )
+
+    const user = userEvent.setup()
+    const customSwitch = await screen.findByRole('switch', {
+      name: 'Custom node capabilities',
+    })
+    await user.click(customSwitch)
+    await user.click(screen.getByRole('checkbox', { name: 'Text to image' }))
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Image editing & variations' })
+    )
+    const maxRefs = await screen.findByLabelText('Max reference images')
+    await user.clear(maxRefs)
+    await user.type(maxRefs, '6')
+    await user.click(screen.getByRole('button', { name: 'Save metadata' }))
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        '/api/models/',
+        expect.objectContaining({
+          id: 7,
+          model_name: 'example-model',
+          capabilities: {
+            explicit: true,
+            capabilities: ['textToImage', 'imageToImage'],
+            max_reference_images: 6,
+          },
+        }),
+        expect.any(Object)
+      )
+    )
+
+    await user.click(
+      screen.getByRole('switch', { name: 'Custom node capabilities' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Save metadata' }))
+
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith(
+        '/api/models/',
+        expect.objectContaining({
+          id: 7,
+          capabilities: null,
+        }),
+        expect.any(Object)
+      )
+    )
+    client.clear()
+  })
 })

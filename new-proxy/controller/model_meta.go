@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"io"
 	"net/http"
 	"sort"
 	"strconv"
@@ -105,16 +106,26 @@ func GetModelMeta(c *gin.Context) {
 
 // CreateModelMeta 新建模型
 func CreateModelMeta(c *gin.Context) {
-	var m model.Model
-	if err := c.ShouldBindJSON(&m); err != nil {
+	bodyBytes, err := io.ReadAll(c.Request.Body)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	if m.ModelName == "" {
+	var m model.Model
+	if err := common.Unmarshal(bodyBytes, &m); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if strings.TrimSpace(m.ModelName) == "" {
 		common.ApiErrorT(c, "Model name cannot be empty")
 		return
 	}
 	if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	normalizedCaps, err := model.ValidateAndNormalizeToonflowCapabilities(m.Capabilities)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -131,6 +142,13 @@ func CreateModelMeta(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if normalizedCaps != nil {
+		if err := model.SaveModelToonflowCapabilities("", m.ModelName, normalizedCaps); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	m.Capabilities = model.GetModelToonflowCapabilities(m.ModelName)
 	model.RefreshPricing()
 	m.HasMetadata = m.Id > 0
 	common.ApiSuccess(c, &m)
@@ -140,11 +158,20 @@ func CreateModelMeta(c *gin.Context) {
 func UpdateModelMeta(c *gin.Context) {
 	statusOnly := c.Query("status_only") == "true"
 
-	var m model.Model
-	if err := c.ShouldBindJSON(&m); err != nil {
+	bodyBytes, err := io.ReadAll(c.Request.Body)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	var m model.Model
+	if err := common.Unmarshal(bodyBytes, &m); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var rawFields map[string]any
+	_ = common.Unmarshal(bodyBytes, &rawFields)
+	_, hasCapabilitiesField := rawFields["capabilities"]
+
 	if m.Id == 0 {
 		common.ApiErrorT(c, "Missing model ID")
 		return
@@ -170,6 +197,19 @@ func UpdateModelMeta(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		var normalizedCaps *model.ToonflowCapabilityConfig
+		if hasCapabilitiesField {
+			normalizedCaps, err = model.ValidateAndNormalizeToonflowCapabilities(m.Capabilities)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+		}
+		var existing model.Model
+		if err := model.DB.Select("id", "model_name").First(&existing, m.Id).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
 		// 名称冲突检查
 		if dup, err := model.IsModelNameDuplicated(m.Id, m.ModelName); err != nil {
 			common.ApiError(c, err)
@@ -183,6 +223,20 @@ func UpdateModelMeta(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		if hasCapabilitiesField {
+			if err := model.SaveModelToonflowCapabilities(existing.ModelName, m.ModelName, normalizedCaps); err != nil {
+				common.ApiError(c, err)
+				return
+			}
+		} else if existing.ModelName != m.ModelName {
+			if prevCaps := model.GetModelToonflowCapabilities(existing.ModelName); prevCaps != nil {
+				if err := model.SaveModelToonflowCapabilities(existing.ModelName, m.ModelName, prevCaps); err != nil {
+					common.ApiError(c, err)
+					return
+				}
+			}
+		}
+		m.Capabilities = model.GetModelToonflowCapabilities(m.ModelName)
 	}
 	model.RefreshPricing()
 	m.HasMetadata = m.Id > 0
@@ -258,6 +312,7 @@ func enrichModels(models []*model.Model) error {
 			continue
 		}
 		metadata.HasMetadata = metadata.Id > 0
+		metadata.Capabilities = model.GetModelToonflowCapabilities(metadata.ModelName)
 		channelIDs := make(map[int]struct{})
 		for name, ids := range configured {
 			if metadata.MatchesName(name) {

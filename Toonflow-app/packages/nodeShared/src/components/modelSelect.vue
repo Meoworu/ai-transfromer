@@ -32,7 +32,7 @@ defineSlots<InstanceType<typeof ElSelect>["$slots"]>();
 const attrs = useAttrs();
 const selectRef = ref<InstanceType<typeof ElSelect>>();
 const modelLoginGuide = inject<ComputedRef<Component | undefined> | undefined>("modelLoginGuide", undefined);
-const loginGuide = computed(() => props.modelType === "language" ? modelLoginGuide?.value : undefined);
+const loginGuide = computed(() => modelLoginGuide?.value);
 const openSettingsPanel = inject<((id: string) => void) | undefined>("openSettingsPanel", undefined);
 const catalogNotice = ref(readNodeModelsNotice(props.modelType));
 

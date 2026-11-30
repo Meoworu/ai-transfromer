@@ -2,17 +2,21 @@ import { t, translateMessage } from "@/lib/i18n";
 import { mkdir, readFile, realpath, stat, unlink } from "@toonflow/file";
 import { join, relative } from "node:path";
 import { createHash } from "node:crypto";
-import type { Provider, ProviderTaskData } from "@toonflow/providers";
-import type { GeneratedMedia, MediaGenerationRequest, MediaModel, MediaReference } from "@toonflow/tools-scaffold/runtime";
+import type { ProviderTaskData } from "@toonflow/providers";
+import type { GeneratedMedia, MediaGenerationRequest, MediaModel, MediaModelCapability, MediaReference } from "@toonflow/tools-scaffold/runtime";
 import conf from "@/utils/conf";
 import { getAccountProvider } from "@/utils/ai/provider";
+import type { NewApiModelStatus } from "@/utils/ai";
 import { getMediaProvider, listMediaProviders, loadMediaProviderSource } from "@/utils/media/provider";
 import { lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 import { beginGeneration, getProviderPrice } from "@/utils/media/billing";
 import { detectMimeType, readPriceReference } from "@/utils/media/priceReference";
 import { modelGateway } from "@/utils/multiTenant/gateway";
+import { createNewApiMediaProvider } from "@/utils/media/newApiProvider";
+import { readCurrentToonflowModels, type ToonflowModelItem } from "@/utils/newApiAccount";
 
 const maxMediaSize = 100 * 1024 * 1024;
+type RuntimeMediaProvider = Awaited<ReturnType<typeof loadMediaProviderSource>>;
 export type MediaGenerationCheckpoint = {
   providerData?: ProviderTaskData;
   assets?: Extract<MediaAsset, { type: "url" }>[];
@@ -60,12 +64,91 @@ function imageOptions(value: unknown, pattern: RegExp) {
   return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === "string" && item.length <= 64 && item === item.trim() && pattern.test(item)))] : undefined;
 }
 
-export async function listMediaModels(): Promise<MediaModel[]> {
-  if (modelGateway.enabled()) return modelGateway.catalog(["image", "video", "audio"]);
+// 仅在对应媒体能力的服务端执行适配器与计费验证接通后才向节点选择器暴露。
+const wiredNewApiMediaCapabilities = new Set<MediaModelCapability>([
+  "textToImage",
+  "imageToImage",
+  "imageInpainting",
+  "textToVideo",
+  "imageToVideo",
+  "textToSpeech",
+]);
+
+function mapNewApiMediaModels(items: readonly ToonflowModelItem[] | null): MediaModel[] {
+  if (!items?.length || !wiredNewApiMediaCapabilities.size) return [];
+  const results: MediaModel[] = [];
+  for (const item of items) {
+    const activeCaps = item.capabilities.filter((cap): cap is MediaModelCapability =>
+      wiredNewApiMediaCapabilities.has(cap as MediaModelCapability),
+    );
+    const imageCaps = activeCaps.filter(cap => cap === "textToImage" || cap === "imageToImage" || cap === "imageInpainting");
+    if (imageCaps.length) {
+      results.push({
+        providerId: "newApi",
+        providerLabel: "New API",
+        modelId: item.model_id,
+        label: item.display_name,
+        type: "image",
+        capabilities: imageCaps,
+        maxReferenceImages: item.max_reference_images,
+        supportsNativeMask: item.supports_native_mask,
+        imageSizes: imageOptions(item.image_sizes, /^[^\u0000-\u001f\u007f]+$/),
+        imageRatios: imageOptions(item.image_ratios, /^[1-9]\d{0,3}:[1-9]\d{0,3}$/),
+      });
+    }
+    const videoCaps = activeCaps.filter(cap => cap === "textToVideo" || cap === "imageToVideo");
+    if (videoCaps.length) {
+      const videoAudio = item.video_audio === "always" ? true : item.video_audio === "optional" ? "optional" : false;
+      const videoModes = (item.video_modes ?? []).filter(mode =>
+        (mode === "text" && videoCaps.includes("textToVideo"))
+        || (mode === "singleImage" && videoCaps.includes("imageToVideo")),
+      );
+      if (!videoModes.length) continue;
+      results.push({
+        providerId: "newApi",
+        providerLabel: "New API",
+        modelId: item.model_id,
+        label: item.display_name,
+        type: "video",
+        capabilities: videoCaps,
+        mode: videoModes,
+        videoRatios: imageOptions(item.video_ratios, /^[1-9]\d{0,3}:[1-9]\d{0,3}$/),
+        durationResolutionMap: item.duration_resolution_map,
+        audio: videoAudio,
+      });
+    }
+    const audioCaps = activeCaps.filter(cap => cap === "textToSpeech" || cap === "textToAudio");
+    if (audioCaps.length) {
+      results.push({
+        providerId: "newApi",
+        providerLabel: "New API",
+        modelId: item.model_id,
+        label: item.display_name,
+        type: "audio",
+        capabilities: audioCaps,
+        voices: item.voices,
+        audioFormats: item.audio_formats,
+        ...(item.voices?.length ? {
+          rules: [{
+            type: "select",
+            field: "voice",
+            title: "音色",
+            value: item.voices[0]!.voice,
+            options: item.voices.map(voice => ({ label: voice.title || voice.voice, value: voice.voice })),
+          }],
+        } : {}),
+      });
+    }
+  }
+  return results;
+}
+
+async function listInstalledMediaModels(newApiItems: readonly ToonflowModelItem[] | null = null): Promise<MediaModel[]> {
+  const managedModels = mapNewApiMediaModels(newApiItems);
   const installedProviders = await listMediaProviders();
   installedProviders.sort((left, right) => Number(right.id === "toonflow") - Number(left.id === "toonflow"));
   // ACT: 模型能力以已安装源码为准，读取目录不请求在线预设；旧源码需更新后才能获得新增能力。
-  return installedProviders.filter(provider => provider.id !== "toonflow" || !!getAccountProvider()).flatMap(provider => provider.models.flatMap(model => {
+  const localModels = installedProviders.filter(provider => provider.id !== "toonflow" || !!getAccountProvider()).flatMap(provider => provider.models.flatMap(model => {
     if (model.type !== "image" && model.type !== "video" && model.type !== "audio") return [];
     return [{
       providerId: provider.id, providerLabel: provider.label, modelId: model.id, label: model.label, type: model.type,
@@ -79,6 +162,26 @@ export async function listMediaModels(): Promise<MediaModel[]> {
       } : {}),
     } as MediaModel];
   }));
+  return [...managedModels, ...localModels];
+}
+
+export async function listMediaModels(): Promise<MediaModel[]> {
+  if (modelGateway.enabled()) return modelGateway.catalog(["image", "video", "audio"]);
+  const newApiItems = await readCurrentToonflowModels().catch(() => null);
+  return listInstalledMediaModels(newApiItems);
+}
+
+export async function listMediaModelsWithStatus(): Promise<{ models: MediaModel[]; newApi?: NewApiModelStatus }> {
+  if (modelGateway.enabled()) return { models: await modelGateway.catalog(["image", "video", "audio"]), newApi: undefined };
+  let newApiItems: Awaited<ReturnType<typeof readCurrentToonflowModels>> = null;
+  let newApi: NewApiModelStatus = { status: "signedOut" };
+  try {
+    newApiItems = await readCurrentToonflowModels();
+    if (newApiItems) newApi = { status: "ok" };
+  } catch (error) {
+    newApi = { status: "error", message: error instanceof Error && error.message ? error.message : "读取 New API 模型目录失败" };
+  }
+  return { models: await listInstalledMediaModels(newApiItems), newApi };
 }
 
 export async function readReference(cwd: string, reference: MediaReference, mediaType: string, signal?: AbortSignal): Promise<Extract<MediaInput, { type: "base64" }>> {
@@ -161,7 +264,7 @@ function resumableAssets(assets: MediaAsset[], mediaType: "image" | "video" | "a
 async function prepareRequest<T>(directory: string | undefined, mediaType: "image" | "video" | "audio", request: MediaGenerationRequest,
   read: (cwd: string, reference: MediaReference, type: string, signal?: AbortSignal) => Promise<T>, signal?: AbortSignal) {
   // ACT: 仅向已适配引用映射的内置供应商传递，其他第三方适配器仍接收原有公共参数。
-  const referenceOrder = mediaType === "video" && ["toonflow", "apiMart", "metaso", "compshare"].includes(request.providerId) ? request.referenceOrder : undefined;
+  const referenceOrder = mediaType === "video" && ["toonflow", "newApi", "apiMart", "metaso", "compshare"].includes(request.providerId) ? request.referenceOrder : undefined;
   if (referenceOrder) {
     const media = { image: request.images, video: request.videos, audio: request.audios };
     for (const [index, reference] of referenceOrder.entries()) {
@@ -204,6 +307,9 @@ async function configuredProvider(request: MediaGenerationRequest, mediaType: "i
     const { upstream } = await modelGateway.resolve(mediaType, request.providerId, request.modelId, modelRouteCipher, request);
     const provider = await loadMediaProviderSource(upstream.source, upstream.config, signal, undefined, directory, saveTaskData, upstream.cloud);
     return { provider, request: { ...request, providerId: provider.id, modelId: upstream.upstreamModelId } };
+  }
+  if (request.providerId === "newApi") {
+    return { provider: createNewApiMediaProvider(signal, saveTaskData) as unknown as RuntimeMediaProvider, request };
   }
   const info = await getMediaProvider(request.providerId);
   if (!resume && !info.models.some(model => model.id === request.modelId && model.type === mediaType)) invalid("所选媒体模型不存在或类型不匹配，请重新选择");

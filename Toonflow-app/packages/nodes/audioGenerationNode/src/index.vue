@@ -42,12 +42,10 @@
             @update:modelValue="selectModel"
             @visibleChange="(visible: boolean) => visible && loadModels().catch(error => showNodeError(error, '模型读取失败'))">
             <template v-if="!selectedModel" #prefix><icon-music-bolt :size="17" /></template>
-            <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
-            <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-              <el-option v-for="item in provider.models" :key="item.modelId" :label="item.label" :value="getNodeModelKey(item)">
-                <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
-              </el-option>
-            </el-option-group>
+            <template #label="{ label }"><modelLabel :label="label" /></template>
+            <el-option v-for="item in flatModels" :key="item.key" :label="item.displayLabel" :value="item.key">
+              <modelLabel :label="item.displayLabel" />
+            </el-option>
           </modelSelect>
           <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:other="data.other" :model="selectedModel" :disabled="busy || !selectedModel" />
           <div class="generationActions">
@@ -69,10 +67,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCard, ElLoading, ElOption, ElOptionGroup } from "element-plus";
+import { ElButton, ElCard, ElLoading, ElOption } from "element-plus";
 import { IconArrowUp, IconGauge, IconMusicBolt, IconPlayerStop, IconScissors, IconTransfer, IconTextRecognition } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, getTargetValues, isTypeCompatible, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeAudioRequest, type NodeHandle, type NodeInputValue, type NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
+import { filterNodeMediaModels, findNodeModel, formatFlatNodeModels, getNodeModelIdentity, getNodeModelKey, getTargetValues, isTypeCompatible, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeAudioRequest, type NodeHandle, type NodeInputValue, type NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
@@ -110,7 +107,13 @@ data.value.sampleRate ??= 24000;
 data.value.format ??= "wav";
 data.value.other ??= {};
 const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference } = useNodeReferences();
-const models = shallowRef<NodeMediaModel[]>([]);
+const rawModels = shallowRef<NodeMediaModel[]>([]);
+const hasMediaReference = computed(() => refList.value.some(item => item.dataType === "IMAGE" || item.dataType === "AUDIO"));
+const models = computed(() => filterNodeMediaModels(rawModels.value, {
+  type: "audio",
+  anyCapabilities: hasMediaReference.value ? ["textToAudio"] : ["textToSpeech", "textToAudio"],
+}));
+const flatModels = computed(() => formatFlatNodeModels(models.value));
 const modelsLoading = ref(false);
 const uploading = ref(false);
 const deleting = ref(false);
@@ -134,7 +137,16 @@ watch(busy, value => { if (!value && modelsRefreshPending) void refreshProviderM
 const selectedModel = useNodeModelSelection(models, computed({ get: () => data.value.model, set: value => { data.value.model = value; } }));
 const modelMemory = useNodeModelMemory("audio");
 useModelForm(data, selectedModel);
-const modelGroups = computed(() => groupNodeModels(models.value));
+function getAllowedFormats(choice?: NodeMediaModel) {
+  if (!choice?.audioFormats?.length) return [...formatOptions];
+  const filtered = formatOptions.filter(value => choice.audioFormats!.includes(value === "ogg_opus" ? "opus" : value) || choice.audioFormats!.includes(value));
+  return filtered.length ? filtered : [...formatOptions];
+}
+watch([selectedModel, () => data.value.format], ([choice]) => {
+  if (!choice) return;
+  const allowed = getAllowedFormats(choice);
+  if (!allowed.includes(data.value.format as (typeof formatOptions)[number])) data.value.format = allowed[0]!;
+}, { flush: "sync" });
 const generationPrompt = computed(() => [data.value.prompt.trim(), ...refList.value.flatMap((item, index) =>
   item.dataType === "STRING" && item.value?.trim() ? [`参考 ${index + 1}：\n${item.value.trim()}`] : [])].filter(Boolean).join("\n\n"));
 const generationInput = computed<Omit<NodeAudioRequest, "directory"> | undefined>(() => {
@@ -200,10 +212,10 @@ function loadModels() {
       modelsRefreshPending = true;
       return;
     }
-    models.value = items.filter(item => item.type === "audio");
+    rawModels.value = items.filter(item => item.type === "audio");
     // ACT: 仅空配置选择默认模型（优先上次手动选择的），临时不可用的模型保持原选择，避免静默换供应商。
     if (!data.value.model) {
-      const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
+      const choice = findNodeModel(models.value, modelMemory.get()) ?? models.value[0];
       data.value.model = choice ? getNodeModelKey(choice) : "";
     }
   }).finally(() => {

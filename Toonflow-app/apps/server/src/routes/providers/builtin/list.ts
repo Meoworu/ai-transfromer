@@ -15,6 +15,8 @@ export default Router().get("/", validateFields(inputSchema.shape, "query"), asy
   try {
     const data = await u.channel.getChannel().getVendors(kind, { signal: controller.signal });
     res.json(success(data));
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
   } finally { res.off("close", abort); }
 });
 

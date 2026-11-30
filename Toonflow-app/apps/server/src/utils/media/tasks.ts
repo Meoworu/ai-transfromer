@@ -13,6 +13,7 @@ import { generateMedia, isMediaNotSubmitted, type MediaGenerationCheckpoint } fr
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 import { modelGateway } from "@/utils/multiTenant/gateway";
 import { readPriceReference } from "@/utils/media/priceReference";
+import { readCurrentNewApiUserId } from "@/utils/newApiAccount";
 
 const maxRecordSize = 16 * 1024 * 1024;
 const maxBlobSize = 140 * 1024 * 1024;
@@ -40,7 +41,9 @@ const recordSchema = z.strictObject({
   mediaType: mediaTypeSchema.optional(),
   request: z.union([imageGenerationSchema, videoGenerationSchema, audioGenerationSchema]).optional(),
   nodeId: z.string().min(1).max(512).optional(), canvasPath: relativePathSchema.optional(),
-  ownerUserId: z.uuid().optional(), modelRouteCipher: z.string().min(1).max(8 * 1024 * 1024).optional(),
+  ownerUserId: z.uuid().optional(),
+  newApiUserId: z.number().int().positive().optional(),
+  modelRouteCipher: z.string().min(1).max(8 * 1024 * 1024).optional(),
   chargeId: z.string().min(1).max(128).optional(),
   chargeStatus: z.enum(["settled", "released", "pendingReview"]).optional(),
   state: z.enum(["running", "interrupted", "succeeded", "failed", "cancelled"]),
@@ -90,6 +93,11 @@ function requireOwner(owner?: AuthIdentity | null) {
   if (modelGateway.enabled() && !owner) invalid("请先登录 Toonflow", 401);
 }
 function assertOwner(task: MediaTask, owner?: AuthIdentity | null) {
+  if (task.record.newApiUserId !== undefined) {
+    const currentNewApiUserId = readCurrentNewApiUserId();
+    if (!currentNewApiUserId) invalid("请先登录 New API 账号", 401);
+    if (currentNewApiUserId !== task.record.newApiUserId) invalid("只能访问当前账号的媒体任务", 403);
+  }
   if (owner?.role === "admin") return;
   if (task.record.ownerUserId ? owner?.role !== "user" || task.record.ownerUserId !== owner.id : owner?.role === "user") {
     invalid("只能访问当前账号的媒体任务", 403);
@@ -261,9 +269,9 @@ function publicData(task: MediaTask) {
 }
 
 async function snapshot(task: MediaTask, owner?: AuthIdentity | null) {
-  const { taskId, state, nodeId, canvasPath, result } = task.record;
+  const { taskId, state, nodeId, canvasPath, result, newApiUserId } = task.record;
   return { taskId, state, resumable: await resumable(task), nodeId, canvasPath,
-    ...(owner?.role === "user" ? {} : { providerData: publicData(task) }), ...(result ? { result } : {}) };
+    ...(owner?.role === "user" || newApiUserId !== undefined ? {} : { providerData: publicData(task) }), ...(result ? { result } : {}) };
 }
 
 async function finalizeCharge(task: MediaTask, outcome: ModelOutcome) {
@@ -477,13 +485,21 @@ export async function start(cwd: string, taskId: string, mediaType: "image" | "v
       return snapshot(current, owner);
     }
     if (activeCount >= 1000) invalid("生成任务过多，请稍后重试", 429);
+    let newApiUserId: number | undefined;
+    if (parsed.providerId === "newApi") {
+      if (modelGateway.enabled()) invalid("多租户模式下不支持直接调用 New API 媒体供应商", 400);
+      newApiUserId = readCurrentNewApiUserId();
+      if (!newApiUserId) invalid("请先登录 New API 账号", 401);
+    }
     const modelRouteCipher = modelGateway.enabled()
       ? await modelGateway.capture(mediaType, parsed.providerId, parsed.modelId, parsed) : undefined;
     if (owner?.role === "user" && !modelRouteCipher) invalid("多租户模型路由尚未开启", 403);
     const now = Date.now();
     const task: MediaTask = { key, blobs: [], active: false, record: {
       version: 1, taskId, cwd, mediaType, request: parsed, ...attachment,
-      ownerUserId: owner?.role === "user" ? owner.id : undefined, modelRouteCipher,
+      ownerUserId: owner?.role === "user" ? owner.id : undefined,
+      newApiUserId,
+      modelRouteCipher,
       state: "running", createdAt: now, updatedAt: now, checkpoint: {},
     } };
     try {

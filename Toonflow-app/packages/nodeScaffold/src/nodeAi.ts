@@ -2,10 +2,14 @@ import { computed, inject, onScopeDispose, toValue, watch, type MaybeRefOrGetter
 import { runAgentLoop, type AgentTool, type AgentToolResult } from "@earendil-works/pi-agent-core";
 import { createAssistantMessageEventStream, type AssistantMessage, type Context, type Message, type Model } from "@earendil-works/pi-ai";
 import { EventSourceParserStream } from "eventsource-parser/stream";
-import type { MediaGenerationRequest, MediaModel } from "@toonflow/tools-scaffold/runtime";
+import type { MediaGenerationRequest, MediaModel, MediaModelCapability } from "@toonflow/tools-scaffold/runtime";
 import type { NodeOutput } from "./values";
 import { readNodeModels, subscribeNodeModels } from "./modelCatalog";
 export { invalidateNodeModels, readNodeModels, readNodeModelsAccountStatus, readNodeModelsNotice, subscribeNodeModels, type CatalogAccountStatus } from "./modelCatalog";
+
+export type NodeLanguageCapability = "textToText" | "vision" | "tools";
+export type NodeMediaCapability = MediaModelCapability;
+export type NodeModelCapability = NodeLanguageCapability | NodeMediaCapability;
 
 export type NodeAiModel = {
   providerId: string;
@@ -14,6 +18,8 @@ export type NodeAiModel = {
   routeId?: string;
   label: string;
   protocol: "openai-completions" | "openai-responses" | "anthropic-messages";
+  capabilities?: NodeLanguageCapability[];
+  reasoningLevels?: string[];
   contextWindow?: number;
   maxOutputTokens?: number;
 };
@@ -22,6 +28,98 @@ export type NodeMediaModel = Omit<MediaModel, "mode"> & {
   mode?: (string | string[])[];
 };
 type ModelIdentity = { providerId: string; modelId: string; routeId?: string };
+
+export function getLanguageModelCapabilities(model: Pick<NodeAiModel, "providerId" | "capabilities">): NodeLanguageCapability[] {
+  if (Array.isArray(model.capabilities)) return model.capabilities;
+  if (model.providerId === "newApi") return ["textToText"];
+  return ["textToText", "vision", "tools"];
+}
+
+export function filterNodeLanguageModels<T extends Pick<NodeAiModel, "providerId" | "capabilities">>(
+  models: readonly T[],
+  requirement?: { vision?: boolean; tools?: boolean },
+): T[] {
+  return models.filter(model => {
+    const capabilities = getLanguageModelCapabilities(model);
+    if (!capabilities.includes("textToText")) return false;
+    if (requirement?.vision && !capabilities.includes("vision")) return false;
+    if (requirement?.tools && !capabilities.includes("tools")) return false;
+    return true;
+  });
+}
+
+export function getMediaModelCapabilities(
+  model: Pick<NodeMediaModel, "providerId" | "type" | "mode" | "voices" | "capabilities">,
+): NodeMediaCapability[] {
+  if (Array.isArray(model.capabilities)) return model.capabilities;
+  if (model.providerId === "newApi") return [];
+  if (model.type === "image") return ["textToImage", "imageToImage", "imageInpainting"];
+  if (model.type === "video") {
+    const modes = model.mode ?? [];
+    if (!modes.length) return ["textToVideo", "imageToVideo", "firstLastFrameToVideo"];
+    const derived = new Set<NodeMediaCapability>();
+    for (const mode of modes) {
+      if (mode === "text") derived.add("textToVideo");
+      else if (mode === "singleImage") derived.add("imageToVideo");
+      else if (mode === "startEndRequired") derived.add("firstLastFrameToVideo");
+      else if (mode === "endFrameOptional" || mode === "startFrameOptional") {
+        derived.add("imageToVideo");
+        derived.add("firstLastFrameToVideo");
+      } else if (Array.isArray(mode)) {
+        const imageLimit = Number(mode.find(item => item.startsWith("imageReference:"))?.split(":")[1] ?? 0);
+        if (imageLimit >= 1) derived.add("imageToVideo");
+        if (imageLimit >= 2) derived.add("firstLastFrameToVideo");
+      }
+    }
+    return [...derived];
+  }
+  if (model.type === "audio") {
+    return model.voices?.length ? ["textToSpeech"] : ["textToSpeech", "textToAudio"];
+  }
+  return [];
+}
+
+export type NodeMediaFilterRequirement = {
+  type?: "image" | "video" | "audio";
+  capability?: NodeMediaCapability;
+  anyCapabilities?: NodeMediaCapability[];
+  referenceImageCount?: number;
+};
+
+export function filterNodeMediaModels<T extends Pick<NodeMediaModel, "providerId" | "type" | "mode" | "voices" | "capabilities" | "maxReferenceImages">>(
+  models: readonly T[],
+  requirement: NodeMediaFilterRequirement,
+): T[] {
+  return models.filter(model => {
+    if (requirement.type && model.type !== requirement.type) return false;
+    const capabilities = getMediaModelCapabilities(model);
+    if (requirement.capability && !capabilities.includes(requirement.capability)) return false;
+    if (requirement.anyCapabilities?.length && !requirement.anyCapabilities.some(item => capabilities.includes(item))) return false;
+    if (typeof requirement.referenceImageCount === "number" && requirement.referenceImageCount > 0) {
+      if (typeof model.maxReferenceImages === "number" && requirement.referenceImageCount > model.maxReferenceImages) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+export function formatFlatNodeModels<T extends ModelIdentity & { label: string }>(models: readonly T[]): (T & { displayLabel: string; key: string })[] {
+  const counts = new Map<string, number>();
+  for (const model of models) {
+    const base = model.label.trim() || model.modelId;
+    counts.set(base, (counts.get(base) ?? 0) + 1);
+  }
+  return models.map(model => {
+    const base = model.label.trim() || model.modelId;
+    const duplicate = (counts.get(base) ?? 0) > 1 && base !== model.modelId;
+    return {
+      ...model,
+      displayLabel: duplicate ? `${base} (${model.modelId})` : base,
+      key: getNodeModelKey(model),
+    };
+  });
+}
 
 export function getNodeModelIdentity(model: ModelIdentity) {
   return { providerId: model.providerId, modelId: model.providerId === "multiTenant" ? model.routeId ?? model.modelId : model.modelId };

@@ -338,27 +338,35 @@ func ListModels(c *gin.Context, modelType int) {
 	}
 }
 
-type ToonflowModel struct {
-	ModelID      string   `json:"model_id"`
-	DisplayName  string   `json:"display_name"`
-	Provider     string   `json:"provider"`
-	Protocol     string   `json:"protocol"`
-	Capabilities []string `json:"capabilities"`
-}
+type ToonflowModel = model.ToonflowCatalogItem
 
-func isToonflowTextModel(item dto.OpenAIModels) bool {
-	if !slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeOpenAI) ||
-		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeImageGeneration) ||
-		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeEmbeddings) ||
-		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeJinaRerank) ||
-		slices.Contains(item.SupportedEndpointTypes, constant.EndpointTypeOpenAIVideo) {
-		return false
+func resolvePluginProtocolsForModel(modelName string, channelTypes []int) []string {
+	var protocols []string
+	for _, channelType := range channelTypes {
+		for _, plugin := range jsplugin.DefaultRegistry.PluginsByChannelType(channelType) {
+			if plugin == nil || !slices.Contains(plugin.Meta.Models, modelName) {
+				continue
+			}
+			for _, claim := range plugin.Meta.Protocols {
+				if len(claim.Models) > 0 && !slices.Contains(claim.Models, modelName) {
+					continue
+				}
+				if !slices.Contains(protocols, claim.Name) {
+					protocols = append(protocols, claim.Name)
+				}
+			}
+		}
 	}
-	return true
+	return protocols
 }
 
 func ListToonflowModels(c *gin.Context) {
 	model.GetPricing()
+	groups, err := getModelListGroups(c)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "get user group failed"})
+		return
+	}
 	models, err := getUserOpenAIModels(c)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "get user group failed"})
@@ -368,23 +376,40 @@ func ListToonflowModels(c *gin.Context) {
 	for _, item := range models {
 		names = append(names, item.Id)
 	}
-	// Only models whose metadata explicitly declares a chat completions
-	// endpoint are offered; channel defaults mark almost everything as OpenAI.
-	explicit, err := model.ExplicitChatCompletionModels(names)
+	resolvedMetadata, err := model.ResolveModelMetadataByNames(names)
 	if err != nil {
-		common.SysLog(common.LogText("ExplicitChatCompletionModels error: %v", err))
+		common.SysLog(common.LogText("ResolveModelMetadataByNames error: %v", err))
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "load model metadata failed"})
 		return
 	}
+	channelTypesByModel, err := model.GetModelChannelTypesByGroups(names, groups.ownerGroups)
+	if err != nil {
+		common.SysLog(common.LogText("GetModelChannelTypesByGroups error: %v", err))
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "load model channels failed"})
+		return
+	}
+
+	seen := make(map[string]struct{}, len(models))
 	items := make([]ToonflowModel, 0, len(models))
 	for _, item := range models {
-		if !explicit[item.Id] || !isToonflowTextModel(item) {
+		if _, exists := seen[item.Id]; exists {
 			continue
 		}
-		items = append(items, ToonflowModel{
-			ModelID: item.Id, DisplayName: item.Id, Provider: item.OwnedBy,
-			Protocol: "openai-completions", Capabilities: []string{"textToText"},
+		seen[item.Id] = struct{}{}
+
+		channelTypes := channelTypesByModel[item.Id]
+		catalogItem, ok := model.ResolveToonflowCatalogItem(model.ToonflowModelResolveInput{
+			ModelName:          item.Id,
+			Owner:              item.OwnedBy,
+			Metadata:           resolvedMetadata[item.Id],
+			ChannelTypes:       channelTypes,
+			SupportedEndpoints: item.SupportedEndpointTypes,
+			PluginProtocols:    resolvePluginProtocolsForModel(item.Id, channelTypes),
 		})
+		if !ok || catalogItem == nil {
+			continue
+		}
+		items = append(items, *catalogItem)
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": items})
 }

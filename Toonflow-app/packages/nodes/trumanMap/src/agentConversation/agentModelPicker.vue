@@ -2,20 +2,19 @@
   <div class="agentModelPicker">
     <el-popover v-model:visible="visible" trigger="click" placement="top-start" :width="300" :offset="10" :showArrow="false" popperClass="agentModelPopover" :popperStyle="{ padding: '16px', maxWidth: 'calc(100vw - 24px)' }">
       <template #reference>
-        <el-button class="modelButton" text :disabled="disabled" aria-label="模型与思考强度设置" :title="selected ? `${selected.label}${levels.length ? ` · 思考${reasoningLabel}` : ''}` : '选择模型'">
-          <modelLabel class="modelName" :label="selected?.label ?? (loading ? '读取模型…' : '选择模型')" :providerId="selected?.providerId" :modelId="selected?.modelId" />
+        <el-button class="modelButton" text :disabled="disabled" aria-label="模型与思考强度设置" :title="selected ? `${selected.displayLabel}${levels.length ? ` · 思考${reasoningLabel}` : ''}` : '选择模型'">
+          <modelLabel class="modelName" :label="selected?.displayLabel ?? (loading ? '读取模型…' : '选择模型')" />
           <template v-if="levels.length"><span class="dot">·</span><span class="reasoningLabel">{{ reasoningLabel }}</span></template>
           <component :is="visible ? IconChevronUp : IconChevronDown" :size="14" aria-hidden="true" />
         </el-button>
       </template>
       <el-form class="modelOptions" labelPosition="top" @submit.prevent>
         <el-form-item label="模型">
-          <modelSelect :modelValue="selected ? modelValue : ''" :empty="!groups.length" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '请先在 Toonflow 设置中添加文本模型'" @update:modelValue="select" @login="visible = false">
-            <el-option-group v-for="group in groups" :key="group.id" :label="group.label">
-              <el-option v-for="model in group.models" :key="model.key" :label="model.label" :value="model.key">
-                <modelLabel :label="model.label" :providerId="model.providerId" :modelId="model.modelId" />
-              </el-option>
-            </el-option-group>
+          <modelSelect :modelValue="selected ? modelValue : ''" :empty="!flatModels.length" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '请先在 Toonflow 设置中添加文本模型'" @update:modelValue="select" @login="visible = false">
+            <template #label="{ label }"><modelLabel :label="label" /></template>
+            <el-option v-for="model in flatModels" :key="model.key" :label="model.displayLabel" :value="model.key">
+              <modelLabel :label="model.displayLabel" />
+            </el-option>
           </modelSelect>
         </el-form-item>
         <el-form-item v-if="catalogNotice">
@@ -37,19 +36,21 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, useId, watch } from "vue";
-import { ElAlert, ElButton, ElForm, ElFormItem, ElOption, ElOptionGroup, ElPopover } from "element-plus";
+import { ElAlert, ElButton, ElForm, ElFormItem, ElOption, ElPopover } from "element-plus";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
-import { readNodeModelsNotice, subscribeNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { filterNodeLanguageModels, formatFlatNodeModels, readNodeModelsNotice, subscribeNodeModels, type NodeLanguageCapability } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import type { ThinkingLevel } from "../singleAgent";
 
 /**
- * 与宿主画布 Agent 输入区的模型弹层同构：按钮显示模型名 · 思考强度，点开按供应商分组选模型、按格子选思考强度。
+ * 与宿主画布 Agent 输入区的模型弹层同构：按钮显示模型名 · 思考强度，点开平铺选模型、按格子选思考强度。
  * modelValue 是 JSON.stringify([providerId, modelId])，和编辑器原来的 modelKey 一致。
  */
-type PickerModel = { providerId: string; providerLabel?: string; modelId: string; label: string; reasoningLevels?: readonly string[] };
-const props = defineProps<{ models: readonly PickerModel[]; loading?: boolean; disabled?: boolean }>();
+type PickerModel = { providerId: string; providerLabel?: string; modelId: string; routeId?: string; label: string; capabilities?: NodeLanguageCapability[]; reasoningLevels?: readonly string[] };
+const props = withDefaults(defineProps<{ models: readonly PickerModel[]; loading?: boolean; disabled?: boolean; requireVision?: boolean }>(), {
+  requireVision: false,
+});
 const emit = defineEmits<{ open: [] }>();
 const modelValue = defineModel<string>({ default: "" });
 const thinking = defineModel<ThinkingLevel | "">("thinking", { default: "" });
@@ -63,17 +64,9 @@ watch(() => [props.models.length, props.loading], () => {
 });
 const radioName = useId();
 const labels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
-const keyed = computed(() => props.models.map(model => ({ ...model, key: JSON.stringify([model.providerId, model.modelId]) })));
-const selected = computed(() => keyed.value.find(model => model.key === modelValue.value));
-const groups = computed(() => {
-  const map = new Map<string, { id: string; label: string; models: typeof keyed.value }>();
-  for (const model of keyed.value) {
-    const group = map.get(model.providerId);
-    if (group) group.models.push(model);
-    else map.set(model.providerId, { id: model.providerId, label: model.providerLabel || model.providerId, models: [model] });
-  }
-  return [...map.values()];
-});
+const filteredModels = computed(() => filterNodeLanguageModels(props.models, { tools: true, vision: props.requireVision }));
+const flatModels = computed(() => formatFlatNodeModels(filteredModels.value));
+const selected = computed(() => flatModels.value.find(model => model.key === modelValue.value));
 const levels = computed(() => (selected.value?.reasoningLevels ?? []).filter((level): level is ThinkingLevel => Object.hasOwn(labels, level)));
 const options = computed(() => [{ label: "默认", value: "" as ThinkingLevel | "" }, ...levels.value.map(value => ({ label: labels[value], value }))]);
 const columns = computed(() => Math.min(4, options.value.length > 4 ? Math.ceil(options.value.length / 2) : options.value.length));

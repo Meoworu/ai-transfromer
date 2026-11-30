@@ -68,6 +68,18 @@ func SetRelayRouter(router *gin.Engine) {
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
+	rewriteToonflowPath := func(resolvePath func(*gin.Context) string) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			originalPath, originalRawPath := c.Request.URL.Path, c.Request.URL.RawPath
+			c.Request.URL.Path = resolvePath(c)
+			c.Request.URL.RawPath = ""
+			c.Request.URL.RawQuery = ""
+			defer func() {
+				c.Request.URL.Path, c.Request.URL.RawPath = originalPath, originalRawPath
+			}()
+			c.Next()
+		}
+	}
 	toonflowRelayRouter := router.Group("/api/user/self/integrations/toonflow")
 	toonflowRelayRouter.Use(
 		middleware.RouteTag("relay"),
@@ -76,23 +88,77 @@ func SetRelayRouter(router *gin.Engine) {
 		middleware.SystemPerformanceCheck(),
 		middleware.UserAuth(),
 		middleware.ToonflowIntegrationTokenAuth(),
-		func(c *gin.Context) {
-			originalPath, originalRawPath := c.Request.URL.Path, c.Request.URL.RawPath
-			c.Request.URL.Path = "/v1/chat/completions"
-			c.Request.URL.RawPath = ""
-			c.Request.URL.RawQuery = ""
-			defer func() {
-				c.Request.URL.Path, c.Request.URL.RawPath = originalPath, originalRawPath
-			}()
-			c.Next()
-		},
-		middleware.ModelRequestRateLimit(),
-		middleware.Distribute(),
 	)
 	{
-		toonflowRelayRouter.POST("/chat/completions", func(c *gin.Context) {
-			controller.Relay(c, types.RelayFormatOpenAI)
-		})
+		toonflowRelayRouter.POST(
+			"/chat/completions",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/chat/completions" }),
+			middleware.ModelRequestRateLimit(),
+			middleware.Distribute(),
+			func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAI) },
+		)
+		toonflowRelayRouter.POST(
+			"/images/generations",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/images/generations" }),
+			middleware.ModelRequestRateLimit(),
+			middleware.RouteTaskPluginEndpoint(),
+			middleware.PrepareTaskPluginEndpoint(),
+			middleware.Distribute(),
+			func(c *gin.Context) {
+				controller.RelayTaskPluginEndpoint(c, func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIImage) })
+			},
+		)
+		toonflowRelayRouter.POST(
+			"/images/edits",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/images/edits" }),
+			middleware.ModelRequestRateLimit(),
+			middleware.RouteTaskPluginEndpoint(),
+			middleware.PrepareTaskPluginEndpoint(),
+			middleware.Distribute(),
+			func(c *gin.Context) {
+				controller.RelayTaskPluginEndpoint(c, func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIImage) })
+			},
+		)
+		toonflowRelayRouter.POST(
+			"/videos",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/videos" }),
+			middleware.RouteTaskPluginEndpoint(),
+			middleware.TaskPluginEndpointOnly(middleware.ModelRequestRateLimit()),
+			middleware.PrepareTaskPluginEndpoint(),
+			middleware.Distribute(),
+			func(c *gin.Context) { controller.RelayTaskPluginEndpoint(c, controller.RelayTask) },
+		)
+		toonflowRelayRouter.GET(
+			"/videos/:task_id",
+			rewriteToonflowPath(func(c *gin.Context) string { return "/v1/videos/" + c.Param("task_id") }),
+			defaultPluginDispatcher.handOffNativeTaskQuery,
+			middleware.Distribute(),
+			controller.RelayTaskFetch,
+		)
+		toonflowRelayRouter.GET(
+			"/videos/:task_id/content",
+			rewriteToonflowPath(func(c *gin.Context) string { return "/v1/videos/" + c.Param("task_id") + "/content" }),
+			controller.VideoProxy,
+		)
+		toonflowRelayRouter.HEAD(
+			"/videos/:task_id/content",
+			rewriteToonflowPath(func(c *gin.Context) string { return "/v1/videos/" + c.Param("task_id") + "/content" }),
+			controller.VideoProxy,
+		)
+		toonflowRelayRouter.POST(
+			"/audio/speech",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/audio/speech" }),
+			middleware.ModelRequestRateLimit(),
+			middleware.Distribute(),
+			func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIAudio) },
+		)
+		toonflowRelayRouter.POST(
+			"/audio/transcriptions",
+			rewriteToonflowPath(func(*gin.Context) string { return "/v1/audio/transcriptions" }),
+			middleware.ModelRequestRateLimit(),
+			middleware.Distribute(),
+			func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIAudio) },
+		)
 	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(middleware.RouteTag("relay"))

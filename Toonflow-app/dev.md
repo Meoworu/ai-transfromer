@@ -44,7 +44,7 @@ bun run dev
 | 前端 Web    | http://localhost:5174 | 浏览器打开此地址，实际端口以 Vite 终端输出为准。 |
 | 后端 Server | http://localhost:3301 | 前端开发服务会将 API 请求代理到这里。            |
 
-看到 Vite 的访问地址和后端的“服务启动成功”后，即可打开页面。开发服务会继续运行，终端显示 Running 属于正常现象。按 `Ctrl+C` 停止服务。依赖变化后重新安装，插件变化后重新构建。
+保持终端运行，按 `Ctrl+C` 停止服务。后续日常启动只需执行 `bun run dev`；依赖变化后重新安装，插件变化后重新构建。
 
 进入快速开始页后，使用 New API 的邮箱和密码登录，或选择“稍后配置”进入创作界面。Toonflow 默认连接 `http://127.0.0.1:3000` 的 New API，可用 `TOONFLOW_NEW_API_URL` 覆盖。注册邮箱是否需要验证码由 New API 控制。
 

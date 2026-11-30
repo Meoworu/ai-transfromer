@@ -3,6 +3,7 @@ package model_setting
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -109,5 +110,9 @@ func GetGeminiVersionSetting(key string) string {
 }
 
 func IsGeminiModelSupportImagine(model string) bool {
-	return slices.Contains(geminiSettings.SupportedImagineModels, model)
+	if slices.Contains(geminiSettings.SupportedImagineModels, model) {
+		return true
+	}
+	lower := strings.ToLower(strings.TrimSpace(model))
+	return strings.Contains(lower, "banana") || (strings.HasPrefix(lower, "gemini-") && strings.Contains(lower, "-image"))
 }

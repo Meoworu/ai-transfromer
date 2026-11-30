@@ -33,12 +33,10 @@
       <div class="inputContent"><slot name="input" /></div>
       <div class="inputActions">
         <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" class="modelSelect" size="small" :loading="modelsLoading" filterable placeholder="选择模型" aria-label="生成模型" @update:modelValue="model = $event" @visibleChange="$event && emit('loadModels')">
-          <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
-          <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-            <el-option v-for="item in provider.models" :key="item.modelId" :label="item.label" :value="getNodeModelKey(item)">
-              <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
-            </el-option>
-          </el-option-group>
+          <template #label="{ label }"><modelLabel :label="label" /></template>
+          <el-option v-for="item in flatModels" :key="item.key" :label="item.displayLabel" :value="item.key">
+            <modelLabel :label="item.displayLabel" />
+          </el-option>
         </modelSelect>
         <el-button class="sendButton" type="primary" round :disabled="initializing || !prompt.trim() || !selectedModel" aria-label="生成动画" @click="sendInstruction">
           <icon-sparkles :size="14" /><span>生成方案</span>
@@ -50,10 +48,9 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { ElButton, ElOption, ElOptionGroup } from "element-plus";
+import { ElButton, ElOption } from "element-plus";
 import { IconLoader2, IconSparkles, IconMovie, IconCheck, IconAlertCircle, IconArrowBackUp } from "@tabler/icons-vue";
-import { getNodeModelKey, useNodeModelSelection, type NodeAiModel } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
+import { formatFlatNodeModels, useNodeModelSelection, type NodeAiModel } from "@toonflow/nodes-scaffold/runtime";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 
@@ -64,7 +61,7 @@ const emit = defineEmits<{ editInstruction: [value: string]; selectPlan: [id: st
 const prompt = defineModel<string>("prompt", { default: "" });
 const model = defineModel<string>("model", { default: "" });
 const selectedModel = useNodeModelSelection(() => props.models, model);
-const modelGroups = computed(() => groupNodeModels(props.models));
+const flatModels = computed(() => formatFlatNodeModels(props.models));
 function sendInstruction() {
   if (props.initializing || !prompt.value.trim() || !selectedModel.value) return;
   emit("send");

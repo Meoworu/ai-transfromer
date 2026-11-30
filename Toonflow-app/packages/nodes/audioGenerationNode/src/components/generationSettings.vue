@@ -40,7 +40,7 @@ import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 import modelForm from "@toonflow/node-shared/modelForm";
 import { languageOptions, sampleRateOptions, formatOptions } from "../audioSettings";
 
-defineProps<{ model?: NodeMediaModel; disabled?: boolean }>();
+const props = defineProps<{ model?: NodeMediaModel; disabled?: boolean }>();
 const settingsVisible = ref(false);
 const language = defineModel<string>("language", { required: true });
 const sampleRate = defineModel<number>("sampleRate", { required: true });
@@ -48,7 +48,12 @@ const format = defineModel<string>("format", { required: true });
 const other = defineModel<Record<string, unknown>>("other", { required: true });
 const formatLabels: Record<string, string> = { wav: "WAV", mp3: "MP3", pcm: "PCM", ogg_opus: "Ogg Opus" };
 const sampleRates = sampleRateOptions.map(value => ({ label: `${value / 1000}k`, value }));
-const formats = formatOptions.map(value => ({ label: value === "ogg_opus" ? "Opus" : formatLabels[value], value }));
+const formats = computed(() => {
+  const allowed = props.model?.audioFormats?.length
+    ? formatOptions.filter(value => props.model!.audioFormats!.includes(value === "ogg_opus" ? "opus" : value) || props.model!.audioFormats!.includes(value))
+    : [...formatOptions];
+  return (allowed.length ? allowed : [...formatOptions]).map(value => ({ label: value === "ogg_opus" ? "Opus" : formatLabels[value], value }));
+});
 const languageLabel = computed(() => languageOptions.find(item => item.value === language.value)?.label ?? language.value);
 </script>
 

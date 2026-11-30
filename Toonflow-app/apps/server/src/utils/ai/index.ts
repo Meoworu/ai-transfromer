@@ -10,22 +10,46 @@ import { readFile, stat } from "@toonflow/file";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { getReadableFileMimeType } from "@/lib/documentFormats";
 import { readDocument } from "@/utils/documents";
-import { getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, providerSchema } from "@/utils/ai/provider";
+import { doesLocalModelSupportVision, getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, providerSchema } from "@/utils/ai/provider";
+import { thinkingLevels, type ThinkingLevel } from "@/lib/modelReasoning";
 import { modelGateway, requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { createBillingUsageTracker } from "@/utils/ai/billingUsage";
 import { readCurrentToonflowModels, resolveToonflowModel } from "@/utils/newApiAccount";
 
 export { fetchProviderModels } from "@/utils/ai/models";
+export { transcribeAudio } from "@/utils/ai/transcribe";
 export { accountProviderSchema, getAccountProvider, getAccountToken, getConfiguredProviders, getModelLimits, getModelReasoning, providerSchema, reasoningEffortsSchema } from "@/utils/ai/provider";
+
+type LanguageModelCapability = "textToText" | "vision" | "tools";
+
+function normalizeLanguageCapabilities(raw: readonly string[]): LanguageModelCapability[] {
+  const allowed: LanguageModelCapability[] = ["textToText", "vision", "tools"];
+  return allowed.filter(item => raw.includes(item));
+}
+
+function normalizeThinkingLevels(raw?: readonly string[]): ThinkingLevel[] | undefined {
+  if (!raw?.length) return undefined;
+  const levels = thinkingLevels.filter(level => raw.includes(level));
+  return levels.length ? levels : undefined;
+}
 
 export async function getConfiguredModel(providerId: string, modelId: string) {
   if (providerId === "newApi") {
     requireDirectModelAccess();
     const resolved = await resolveToonflowModel(modelId);
     const limits = getModelLimits(resolved.upstreamProviderId, resolved.model);
+    const baseReasoning = getModelReasoning(resolved.upstreamProviderId, resolved.model, resolved.provider.protocol);
+    const explicitLevels = normalizeThinkingLevels(resolved.reasoningLevels);
     return {
       provider: resolved.provider as z.infer<typeof providerSchema>,
-      model: { ...resolved.model, ...getModelReasoning(resolved.upstreamProviderId, resolved.model, resolved.provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
+      model: {
+        ...resolved.model,
+        ...baseReasoning,
+        ...(explicitLevels ? { reasoningLevels: explicitLevels, reasoning: true } : {}),
+        contextWindow: limits.contextWindow,
+        maxOutputTokens: limits.maxTokens,
+      },
+      capabilities: normalizeLanguageCapabilities(resolved.capabilities),
       baseUrl: resolved.baseUrl, execution: undefined, route: undefined, revision: undefined,
       managed: true, transportFetch: resolved.transportFetch as typeof fetch | undefined,
       publicProviderId: providerId, publicModelId: modelId,
@@ -44,9 +68,15 @@ export async function getConfiguredModel(providerId: string, modelId: string) {
   const baseUrl = getProviderBaseUrl(provider.apiUrl, provider.protocol);
   const upstreamProviderId = execution?.route.providerId ?? providerId;
   const limits = getModelLimits(upstreamProviderId, model);
+  const capabilities: LanguageModelCapability[] = [
+    "textToText",
+    ...(doesLocalModelSupportVision(upstreamProviderId, model.id) ? ["vision" as const] : []),
+    "tools",
+  ];
   return {
     provider,
     model: { ...model, label: execution?.route.label ?? model.label, ...getModelReasoning(upstreamProviderId, model, provider.protocol), contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens },
+    capabilities,
     baseUrl, execution, route: execution?.route, revision: execution?.revision,
     managed: false, transportFetch: undefined as typeof fetch | undefined,
     publicProviderId: providerId, publicModelId: modelId,
@@ -83,11 +113,13 @@ function listLocalModels(newApiItems: Awaited<ReturnType<typeof readCurrentToonf
       const model = { id: item.model_id, label: item.display_name };
       const upstreamProviderId = item.provider || "newApi";
       const limits = getModelLimits(upstreamProviderId, model);
+      const explicitLevels = normalizeThinkingLevels(item.reasoning_levels);
       return {
         providerId: "newApi", providerLabel: "New API", protocol: "openai-completions" as const,
         modelId: item.model_id, label: item.display_name,
+        capabilities: normalizeLanguageCapabilities(item.capabilities),
         contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens,
-        reasoningLevels: getModelReasoning(upstreamProviderId, model, "openai-completions").reasoningLevels,
+        reasoningLevels: explicitLevels ?? getModelReasoning(upstreamProviderId, model, "openai-completions").reasoningLevels,
       };
     });
   return [...managedModels, ...getConfiguredProviders().flatMap(item => {
@@ -96,8 +128,14 @@ function listLocalModels(newApiItems: Awaited<ReturnType<typeof readCurrentToonf
     const provider = parsed.data;
     return provider.models.filter(model => model.id.trim()).map(model => {
       const limits = getModelLimits(provider.id, model);
+      const capabilities: LanguageModelCapability[] = [
+        "textToText",
+        ...(doesLocalModelSupportVision(provider.id, model.id) ? ["vision" as const] : []),
+        "tools",
+      ];
       return {
         providerId: provider.id, providerLabel: provider.label, protocol: provider.protocol, modelId: model.id, label: model.label,
+        capabilities,
         contextWindow: limits.contextWindow, maxOutputTokens: limits.maxTokens,
         reasoningLevels: getModelReasoning(provider.id, model, provider.protocol).reasoningLevels,
       };
@@ -232,16 +270,34 @@ export function portableTools(tools?: Tool[]) {
   });
 }
 
+export function assertAiModelCapabilities(
+  configured: ConfiguredModel,
+  context: Pick<Context, "messages" | "tools">,
+  references?: readonly { dataType: string }[],
+) {
+  const hasImageReference = references?.some(item => item.dataType === "IMAGE") ?? false;
+  const hasImageMessage = context.messages.some(message =>
+    Array.isArray(message.content) && message.content.some(part => (part as { type?: string }).type === "image"),
+  );
+  if ((hasImageReference || hasImageMessage) && !configured.capabilities.includes("vision")) {
+    throw Object.assign(new Error("所选模型不支持图像理解，请更换支持图像理解的模型"), { status: 400 });
+  }
+  if (context.tools?.length && !configured.capabilities.includes("tools")) {
+    throw Object.assign(new Error("所选模型不支持工具调用，请更换支持工具调用的模型"), { status: 400 });
+  }
+}
+
 export function streamAi(
   configured: ConfiguredModel,
   context: Context,
   signal: AbortSignal,
   references: Awaited<ReturnType<typeof readAiReferences>> = [],
 ) {
+  assertAiModelCapabilities(configured, context, references);
   const { provider, model: configuredModel, baseUrl } = configured;
   const model: Model<typeof provider.protocol> = {
     id: configuredModel.id, name: configuredModel.label, provider: "toonflow", api: provider.protocol, baseUrl,
-    reasoning: false, input: ["text", "image"],
+    reasoning: false, input: configured.capabilities.includes("vision") ? ["text", "image"] : ["text"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: configuredModel.contextWindow,
     maxTokens: configuredModel.maxOutputTokens,

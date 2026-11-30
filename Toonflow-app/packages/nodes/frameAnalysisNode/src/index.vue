@@ -65,12 +65,10 @@
         <div class="promptFooter">
           <modelSelect v-if="settings.aiEnabled" :modelValue="selectedModel ? settings.aiModel : ''" :empty="!models.length" class="modelSelect" :loading="modelsLoading" :disabled="busy" filterable placeholder="选择语言模型" aria-label="拉片语言模型" noDataText="请先在设置中添加模型" placement="top-start" @update:modelValue="settings.aiModel = $event" @visibleChange="(visible: boolean) => visible && loadModels()">
             <template v-if="!selectedModel" #prefix><icon-sparkles :size="17" /></template>
-            <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
-            <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-              <el-option v-for="item in provider.models" :key="item.modelId" :value="getNodeModelKey(item)" :label="item.label">
-                <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
-              </el-option>
-            </el-option-group>
+            <template #label="{ label }"><modelLabel :label="label" /></template>
+            <el-option v-for="item in flatModels" :key="item.key" :value="item.key" :label="item.displayLabel">
+              <modelLabel :label="item.displayLabel" />
+            </el-option>
           </modelSelect>
           <span v-else class="localLabel"><icon-scissors :size="17" />本地分析</span>
           <div class="promptActions">
@@ -92,9 +90,9 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
 import { IconMovie, IconPhoto, IconUpload, IconFolder, IconWaveSine, IconScissors, IconAdjustmentsHorizontal, IconSparkles, IconTransfer, IconMaximize, IconFileText, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
-import { ElMessage, ElSelect, ElOption, ElOptionGroup, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
+import { ElMessage, ElSelect, ElOption, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
 import {
-  findNodeModel, getNodeModelKey, getTargetValues, isNodeOutput, nodeSkeleton, useNode, useNodeInputs, useNodeModelSelection, uploadNodeFile,
+  filterNodeLanguageModels, findNodeModel, formatFlatNodeModels, getTargetValues, isNodeOutput, nodeSkeleton, useNode, useNodeInputs, useNodeModelSelection, uploadNodeFile,
   type NodeHandle, type NodeMediaValue, type WorkspaceFiles, type NodeAiModel, type BrowserFfmpegFactory,
 } from "@toonflow/nodes-scaffold/runtime";
 import { analyzeVideo, type AnalysisResult } from "./videoAnalysis";
@@ -103,7 +101,6 @@ import { analyzeSceneDescriptions } from "./aiAnalysis";
 import analysisReport from "./analysisReport.vue";
 import videoPlayer from "@toonflow/node-video/videoPlayer";
 import promptInput from "@toonflow/node-shared/promptInput";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 
@@ -175,11 +172,12 @@ const hasDimensions = computed(() => settings.frames || settings.clips || settin
 const lastResultMatches = computed(() => !!lastResult.value && resultSource.value === source.value?.url);
 const nodeWidth = computed(() => metadata.width && metadata.height ? Math.max(180, 240 * metadata.width / metadata.height) + 18 : 240);
 const reportVisible = ref(false);
-const models = ref<NodeAiModel[]>([]);
+const rawModels = ref<NodeAiModel[]>([]);
+const models = computed(() => filterNodeLanguageModels(rawModels.value, { vision: true }));
+const flatModels = computed(() => formatFlatNodeModels(models.value));
 const modelsLoading = ref(false);
 const modelError = ref("");
 const selectedModel = useNodeModelSelection(models, computed({ get: () => settings.aiModel, set: value => { settings.aiModel = value; } }));
-const modelGroups = computed(() => groupNodeModels(models.value));
 const retryOverview = computed(() => !!lastResult.value?.ai?.overviewError
   && !!selectedModel.value && !!findNodeModel([selectedModel.value], lastResult.value.ai)
   && (lastResult.value.ai.focus ?? "") === settings.focus.trim());
@@ -244,9 +242,9 @@ async function loadModels() {
   try {
     const available = await ai.getModels();
     if (!disposed) {
-      models.value = available;
-      const first = modelGroups.value[0]?.models[0];
-      if (!settings.aiModel && first) settings.aiModel = getNodeModelKey(first);
+      rawModels.value = available;
+      const first = flatModels.value[0];
+      if (!settings.aiModel && first) settings.aiModel = first.key;
     }
   } catch (error) {
     if (!disposed) modelError.value = readError(error, "模型列表加载失败");

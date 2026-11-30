@@ -1,6 +1,6 @@
 <template>
   <div class="homeAccount" :class="{ collapsed }">
-    <el-dropdown class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand" @visibleChange="(opened: boolean) => { if (opened) refreshBalance(); }">
+    <el-dropdown class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand" @visibleChange="(opened: boolean) => { if (opened) void refreshBalance(true); }">
       <button class="accountTrigger" type="button" :aria-label="loggedIn ? '账号与余额' : '更多'" :title="loggedIn ? accountName : '更多'" aria-haspopup="menu">
         <span v-if="loggedIn" class="accountInfo">
           <span class="accountName">{{ accountName }}</span>
@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconBrandGithub, IconDeviceDesktop, IconDownload, IconLogin, IconLogout, IconQrcode, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
@@ -50,25 +50,16 @@ const balanceText = ref("");
 const balanceError = ref("");
 const loggingOut = ref(false);
 let controller: AbortController | undefined;
+let lastAccountSyncAt = 0;
 
-onMounted(() => {
-  if (!publicWeb.value && !isRemoteConnection) {
-    const generation = nextNewApiAccountRequestGeneration();
-    void http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
-      .then(user => {
-        if (!isCurrentNewApiAccountRequest(generation)) return;
-        newApiAccountUser.value = user;
-      })
-      .catch(() => {
-        if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = null;
-      });
-  }
-});
-
-async function refreshBalance() {
+async function refreshBalance(force = false) {
   controller?.abort();
   if (!showBalance.value || document.hidden) return;
   if (!publicWeb.value) {
+    if (isRemoteConnection) return;
+    const now = Date.now();
+    if (now - lastAccountSyncAt < (force ? 3000 : 15000)) return;
+    lastAccountSyncAt = now;
     try {
       const generation = nextNewApiAccountRequestGeneration();
       const user = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
@@ -123,18 +114,19 @@ async function handleCommand(command: string) {
   }
 }
 
+const syncVisibleBalance = () => { void refreshBalance(false); };
 watch([publicWeb, currentUser, () => !!newApiAccountUser.value], () => {
   controller?.abort();
   balanceText.value = "";
   balanceError.value = "";
-  void refreshBalance();
+  void refreshBalance(false);
 }, { immediate: true, flush: "sync" });
-window.addEventListener("focus", refreshBalance);
-document.addEventListener("visibilitychange", refreshBalance);
+window.addEventListener("focus", syncVisibleBalance);
+document.addEventListener("visibilitychange", syncVisibleBalance);
 onBeforeUnmount(() => {
   controller?.abort();
-  window.removeEventListener("focus", refreshBalance);
-  document.removeEventListener("visibilitychange", refreshBalance);
+  window.removeEventListener("focus", syncVisibleBalance);
+  document.removeEventListener("visibilitychange", syncVisibleBalance);
 });
 </script>
 

@@ -235,13 +235,18 @@ func EnsureToonflowIntegrationToken(c *gin.Context) {
 	params := tokenAuditParams(c)
 	params["id"] = token.Id
 	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
-	common.ApiSuccess(c, gin.H{"key_id": token.Id, "status": status})
+	common.ApiSuccess(c, gin.H{"key_id": token.Id, "status": status, "group": token.Group})
 }
 
 func GetToonflowIntegrationTokenStatus(c *gin.Context) {
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	token, err := model.GetUserIntegrationToken(c.GetInt("id"), model.ToonflowIntegrationID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		common.ApiSuccess(c, gin.H{"status": "missing"})
+		common.ApiSuccess(c, gin.H{"status": "missing", "user_group": userGroup})
 		return
 	}
 	if err != nil {
@@ -252,7 +257,7 @@ func GetToonflowIntegrationTokenStatus(c *gin.Context) {
 	if token.Status != common.TokenStatusEnabled || (token.ExpiredTime != -1 && token.ExpiredTime < common.GetTimestamp()) {
 		status = "disabled"
 	}
-	common.ApiSuccess(c, gin.H{"key_id": token.Id, "status": status})
+	common.ApiSuccess(c, gin.H{"key_id": token.Id, "status": status, "group": token.Group, "user_group": userGroup})
 }
 
 func GetTokenStatus(c *gin.Context) {

@@ -34,19 +34,20 @@ type BoundChannel struct {
 }
 
 type Model struct {
-	Id                 int            `json:"id"`
-	ModelName          string         `json:"model_name" gorm:"size:128;not null;uniqueIndex:uk_model_name_delete_at,priority:1"`
-	Description        string         `json:"description,omitempty" gorm:"type:text"`
-	Icon               string         `json:"icon,omitempty" gorm:"type:varchar(128)"`
-	Tags               string         `json:"tags,omitempty" gorm:"type:varchar(255)"`
-	VendorID           int            `json:"vendor_id,omitempty" gorm:"index"`
-	Endpoints          string         `json:"endpoints,omitempty" gorm:"type:text"`
-	SupportedEndpoints []string       `json:"supported_endpoints,omitempty" gorm:"-"`
-	Status             int            `json:"status" gorm:"default:1"`
-	SyncOfficial       int            `json:"sync_official" gorm:"default:1"`
-	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
-	UpdatedTime        int64          `json:"updated_time" gorm:"bigint"`
-	DeletedAt          gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
+	Id                 int                       `json:"id"`
+	ModelName          string                    `json:"model_name" gorm:"size:128;not null;uniqueIndex:uk_model_name_delete_at,priority:1"`
+	Description        string                    `json:"description,omitempty" gorm:"type:text"`
+	Icon               string                    `json:"icon,omitempty" gorm:"type:varchar(128)"`
+	Tags               string                    `json:"tags,omitempty" gorm:"type:varchar(255)"`
+	VendorID           int                       `json:"vendor_id,omitempty" gorm:"index"`
+	Endpoints          string                    `json:"endpoints,omitempty" gorm:"type:text"`
+	Capabilities       *ToonflowCapabilityConfig `json:"capabilities,omitempty" gorm:"-"`
+	SupportedEndpoints []string                  `json:"supported_endpoints,omitempty" gorm:"-"`
+	Status             int                       `json:"status" gorm:"default:1"`
+	SyncOfficial       int                       `json:"sync_official" gorm:"default:1"`
+	CreatedTime        int64                     `json:"created_time" gorm:"bigint"`
+	UpdatedTime        int64                     `json:"updated_time" gorm:"bigint"`
+	DeletedAt          gorm.DeletedAt            `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
 
 	BoundChannels []BoundChannel `json:"bound_channels,omitempty" gorm:"-"`
 	EnableGroups  []string       `json:"enable_groups,omitempty" gorm:"-"`
@@ -77,17 +78,24 @@ func (mi *Model) MatchesName(name string) bool {
 
 // resolveModelMetadata preserves catalog precedence: exact, prefix, suffix,
 // then contains. The first matching record within a rule type wins.
-// ExplicitChatCompletionModels returns the names whose model metadata declares
-// an OpenAI chat completions endpoint. Channel defaults never count, because
-// they mark most channels as OpenAI-compatible whatever the model does.
+// ExplicitChatCompletionModels accepts default endpoints when metadata does not
+// override them. The caller still checks channel endpoints and model modality.
 func ExplicitChatCompletionModels(names []string) (map[string]bool, error) {
 	var records []Model
 	if err := DB.Find(&records).Error; err != nil {
 		return nil, err
 	}
 	explicit := make(map[string]bool)
+	for _, name := range names {
+		explicit[name] = true
+	}
 	for name, meta := range resolveModelMetadata(records, names) {
-		if meta.Status != 1 || strings.TrimSpace(meta.Endpoints) == "" {
+		explicit[name] = false
+		if meta.Status != 1 {
+			continue
+		}
+		if strings.TrimSpace(meta.Endpoints) == "" {
+			explicit[name] = true
 			continue
 		}
 		var raw map[string]any
@@ -111,6 +119,28 @@ func ExplicitChatCompletionModels(names []string) (map[string]bool, error) {
 		}
 	}
 	return explicit, nil
+}
+
+func ResolveModelMetadataByNames(names []string) (map[string]*Model, error) {
+	names = normalizeLookupValues(names)
+	if len(names) == 0 {
+		return map[string]*Model{}, nil
+	}
+	var records []Model
+	if err := DB.Find(&records).Error; err != nil {
+		return nil, err
+	}
+	resolved := resolveModelMetadata(records, names)
+	for name, meta := range resolved {
+		if meta != nil {
+			if capCfg := GetModelToonflowCapabilities(meta.ModelName); capCfg != nil {
+				meta.Capabilities = capCfg
+			} else {
+				meta.Capabilities = GetModelToonflowCapabilities(name)
+			}
+		}
+	}
+	return resolved, nil
 }
 
 func resolveModelMetadata(records []Model, names []string) map[string]*Model {
@@ -420,6 +450,13 @@ func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (Mod
 		InitChannelCache()
 		BumpSyncTopic(SyncTopicChannels)
 	}
+	if len(names) > 0 {
+		deletedNames := make([]string, 0, len(names))
+		for name := range names {
+			deletedNames = append(deletedNames, name)
+		}
+		_ = DeleteModelToonflowCapabilities(deletedNames)
+	}
 	RefreshPricing()
 	return result, nil
 }
@@ -516,6 +553,52 @@ func GetPreferredModelOwnerChannelTypes(modelNames []string, groups []string) (m
 			continue
 		}
 		result[r.Model] = r.ChannelType
+	}
+	return result, nil
+}
+
+func GetModelChannelTypesByGroups(modelNames []string, groups []string) (map[string][]int, error) {
+	result := make(map[string][]int)
+	modelNames = normalizeLookupValues(modelNames)
+	if len(modelNames) == 0 {
+		return result, nil
+	}
+
+	type row struct {
+		Model       string
+		ChannelType int
+	}
+	var rows []row
+
+	query := DB.Table("abilities").
+		Select("abilities.model as model, channels.type as channel_type").
+		Joins("JOIN channels ON abilities.channel_id = channels.id").
+		Where("abilities.model IN ? AND abilities.enabled = ? AND channels.status = ?", modelNames, true, common.ChannelStatusEnabled).
+		Order("COALESCE(abilities.priority, 0) DESC").
+		Order("abilities.weight DESC").
+		Order("abilities.channel_id ASC")
+
+	groups = normalizeLookupValues(groups)
+	if len(groups) > 0 {
+		query = query.Where("abilities."+commonGroupCol+" IN ?", groups)
+	}
+
+	if err := query.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	for _, r := range rows {
+		existing := result[r.Model]
+		found := false
+		for _, ct := range existing {
+			if ct == r.ChannelType {
+				found = true
+				break
+			}
+		}
+		if !found {
+			result[r.Model] = append(existing, r.ChannelType)
+		}
 	}
 	return result, nil
 }

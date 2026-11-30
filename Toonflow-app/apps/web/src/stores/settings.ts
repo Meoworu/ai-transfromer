@@ -166,7 +166,16 @@ export async function refreshToonflowProvider() {
   }
 }
 
-type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow?: number; reasoningLevels: ThinkingLevel[] };
+type ResolvedAiModel = {
+  providerId: string;
+  providerLabel: string;
+  modelId: string;
+  routeId?: string;
+  label: string;
+  capabilities?: ("textToText" | "vision" | "tools")[];
+  contextWindow?: number;
+  reasoningLevels: ThinkingLevel[];
+};
 const availableModels = ref<ResolvedAiModel[]>([]);
 // New API 目录读取失败时的原因；本地模型仍正常显示。
 export const newApiModelNotice = ref("");
@@ -178,6 +187,7 @@ watch(() => [newApiAccountUser.value?.id, newApiAccountUser.value?.toonflowKeySt
   modelAccountVersion++;
   availableModels.value = [];
   invalidateNodeModels("language");
+  invalidateNodeModels("media");
 }, { flush: "sync" });
 
 function applyModelReasoning(models: ResolvedAiModel[]) {
@@ -191,8 +201,8 @@ function canReadNewApiSession() {
 
 let confirmingAccountSession: Promise<void> | undefined;
 
-function syncNewApiAccountStatus() {
-  if (!newApiAccountUser.value || readNodeModelsAccountStatus("language") !== "signedOut") return;
+function syncNewApiAccountStatus(type: "language" | "media" = "language") {
+  if (!newApiAccountUser.value || readNodeModelsAccountStatus(type) !== "signedOut") return;
   if (!canReadNewApiSession()) {
     newApiAccountUser.value = null;
     return;
@@ -214,12 +224,16 @@ export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
   if (version === multiTenantVersion && accountVersion === modelAccountVersion) {
     applyModelReasoning(models);
     newApiModelNotice.value = readNodeModelsNotice("language");
-    syncNewApiAccountStatus();
+    syncNewApiAccountStatus("language");
   }
 }
 
 subscribeNodeModels(type => {
-  if (type !== "language" || !settingsReady) return;
+  if (!settingsReady) return;
+  if (type === "media") {
+    syncNewApiAccountStatus("media");
+    return;
+  }
   void refreshModelChoices().catch(error => { ElMessage.error(error instanceof Error ? error.message : "读取模型推理等级失败"); });
 });
 

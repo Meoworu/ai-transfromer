@@ -294,7 +294,7 @@ func TestToonflowManagedModelsAndChatCompletions(t *testing.T) {
 	require.Len(t, catalogResp.Data, 1)
 	assert.Equal(t, "gpt-4o-mini", catalogResp.Data[0].ModelID)
 	assert.Equal(t, "openai-completions", catalogResp.Data[0].Protocol)
-	assert.Equal(t, []string{"textToText"}, catalogResp.Data[0].Capabilities)
+	assert.Equal(t, []string{"textToText", "vision", "tools"}, catalogResp.Data[0].Capabilities)
 
 	// Disallowed model is rejected by Distribute using the bound token's model whitelist.
 	forbiddenReq := httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/chat/completions", strings.NewReader(`{"model":"gpt-4.1","messages":[{"role":"user","content":"hi"}]}`))
@@ -323,6 +323,36 @@ func TestToonflowManagedModelsAndChatCompletions(t *testing.T) {
 	require.NoError(t, model.LOG_DB.Where("user_id = ? AND token_id = ?", user.Id, boundToken.Id).First(&consumeLog).Error)
 	assert.Equal(t, "gpt-4o-mini", consumeLog.ModelName)
 	assert.Positive(t, consumeLog.Quota)
+
+	// Status endpoint exposes both bound key group and current user group so clients sync only on mismatch.
+	require.NoError(t, model.DB.Model(&user).Update("group", "vip").Error)
+	statusReq := httptest.NewRequest(http.MethodGet, "/api/user/self/integrations/toonflow/token", nil)
+	statusReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	statusRec := httptest.NewRecorder()
+	engine.ServeHTTP(statusRec, statusReq)
+	require.Equal(t, http.StatusOK, statusRec.Code, statusRec.Body.String())
+	var statusResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Status    string `json:"status"`
+			Group     string `json:"group"`
+			UserGroup string `json:"user_group"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(statusRec.Body.Bytes(), &statusResp))
+	assert.Equal(t, "active", statusResp.Data.Status)
+	assert.Equal(t, "default", statusResp.Data.Group)
+	assert.Equal(t, "vip", statusResp.Data.UserGroup)
+
+	syncReq := httptest.NewRequest(http.MethodPost, "/api/user/self/integrations/toonflow/token", strings.NewReader("{}"))
+	syncReq.Header.Set("Authorization", "Bearer "+bundle.AccessToken)
+	syncReq.Header.Set("Content-Type", "application/json")
+	syncRec := httptest.NewRecorder()
+	engine.ServeHTTP(syncRec, syncReq)
+	require.Equal(t, http.StatusOK, syncRec.Code, syncRec.Body.String())
+	reloadedToken, err := model.GetUserIntegrationToken(user.Id, model.ToonflowIntegrationID)
+	require.NoError(t, err)
+	assert.Equal(t, "vip", reloadedToken.Group)
 }
 
 func setupRelayRouterTestDB(t *testing.T) {

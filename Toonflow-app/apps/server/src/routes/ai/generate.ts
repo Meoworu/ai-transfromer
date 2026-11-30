@@ -63,6 +63,7 @@ const inputSchema = z.object({
 export default Router().post("/", validateFields(inputSchema.shape), async (req, res) => {
   const input = inputSchema.parse(req.body, validationOptions());
   const configured = await u.ai.getConfiguredModel(input.providerId, input.modelId);
+  u.ai.assertAiModelCapabilities(configured, input.context, input.references);
   const controller = new AbortController();
   const identity = u.multiTenant.requestIdentity(req);
   let chargeId: string | undefined;

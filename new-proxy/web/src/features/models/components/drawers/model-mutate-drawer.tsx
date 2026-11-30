@@ -39,6 +39,7 @@ import { LobeIconField } from '@/components/lobe-icon-field'
 import { TagInput } from '@/components/tag-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
 import {
   Form,
@@ -197,8 +198,12 @@ export function ModelMutateDrawer(props: {
       }
       return response
     },
-    onSuccess: async (response) => {
-      form.reset(form.getValues())
+      onSuccess: async (response) => {
+      form.reset(
+        response.data
+          ? transformModelToFormDefaults(response.data)
+          : form.getValues()
+      )
       if (response.data?.id) {
         if (!currentRow?.id) {
           setCreatedModel({ source: props.currentRow, model: response.data })
@@ -527,6 +532,295 @@ export function ModelMutateDrawer(props: {
                           </FormItem>
                         )}
                       />
+                    </SideDrawerSection>
+
+                    {/* Node Capabilities */}
+                    <SideDrawerSection>
+                      <h3 className='text-sm font-semibold'>
+                        {t('Node Capabilities')}
+                      </h3>
+
+                      <FormField
+                        control={form.control}
+                        name='explicit_capabilities'
+                        render={({ field }) => (
+                          <FormItem className={sideDrawerSwitchItemClassName()}>
+                            <div className='flex flex-col gap-0.5'>
+                              <FormLabel className='text-base'>
+                                {t('Custom node capabilities')}
+                              </FormLabel>
+                              <FormDescription>
+                                {t(
+                                  'Override automatic capability detection for Toonflow nodes and configure parameter constraints.'
+                                )}
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+
+                      {form.watch('explicit_capabilities') && (
+                        <>
+                          <FormField
+                            control={form.control}
+                            name='capabilities'
+                            render={({ field }) => {
+                              const selected = field.value || []
+                              const capabilityOptions = [
+                                { key: 'textToText', label: t('Text generation') },
+                                { key: 'vision', label: t('Image understanding') },
+                                { key: 'tools', label: t('Tool calling') },
+                                { key: 'textToImage', label: t('Text to image') },
+                                {
+                                  key: 'imageToImage',
+                                  label: t('Image editing & variations'),
+                                },
+                                {
+                                  key: 'imageInpainting',
+                                  label: t('Image inpainting'),
+                                },
+                                { key: 'textToVideo', label: t('Text to video') },
+                                { key: 'imageToVideo', label: t('Image to video') },
+                                {
+                                  key: 'firstLastFrameToVideo',
+                                  label: t('First and last frame video'),
+                                },
+                                { key: 'textToSpeech', label: t('Text to speech') },
+                                {
+                                  key: 'textToAudio',
+                                  label: t('Audio & music generation'),
+                                },
+                                { key: 'speechToText', label: t('Speech to text') },
+                              ]
+                              return (
+                                <FormItem>
+                                  <FormLabel>{t('Supported Operations')}</FormLabel>
+                                  <div className='grid grid-cols-2 gap-3 pt-1'>
+                                    {capabilityOptions.map((option) => {
+                                      const checked = selected.includes(option.key)
+                                      const checkboxId = `cap-${option.key}`
+                                      return (
+                                        <div
+                                          key={option.key}
+                                          className='flex items-center space-x-2'
+                                        >
+                                          <Checkbox
+                                            id={checkboxId}
+                                            checked={checked}
+                                            onCheckedChange={(nextChecked) => {
+                                              if (nextChecked) {
+                                                field.onChange([
+                                                  ...selected,
+                                                  option.key,
+                                                ])
+                                              } else {
+                                                field.onChange(
+                                                  selected.filter(
+                                                    (item) => item !== option.key
+                                                  )
+                                                )
+                                              }
+                                            }}
+                                          />
+                                          <Label
+                                            htmlFor={checkboxId}
+                                            className='cursor-pointer font-normal'
+                                          >
+                                            {option.label}
+                                          </Label>
+                                        </div>
+                                      )
+                                    })}
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )
+                            }}
+                          />
+
+                          {(form.watch('capabilities')?.includes('textToImage') ||
+                            form.watch('capabilities')?.includes('imageToImage') ||
+                            form
+                              .watch('capabilities')
+                              ?.includes('imageInpainting')) && (
+                            <>
+                              <FormField
+                                control={form.control}
+                                name='max_reference_images'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Max reference images')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        type='number'
+                                        min={0}
+                                        max={32}
+                                        placeholder='4'
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name='image_sizes'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>{t('Image sizes')}</FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='1K, 2K, 4K'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name='image_ratios'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Image aspect ratios')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='1:1, 16:9, 9:16'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </>
+                          )}
+
+                          {(form.watch('capabilities')?.includes('textToVideo') ||
+                            form.watch('capabilities')?.includes('imageToVideo') ||
+                            form
+                              .watch('capabilities')
+                              ?.includes('firstLastFrameToVideo')) && (
+                            <>
+                              <FormField
+                                control={form.control}
+                                name='video_durations'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Video durations (seconds)')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='5, 10'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name='video_resolutions'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Video resolutions')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='720p, 1080p'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name='video_ratios'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Video aspect ratios')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='16:9, 9:16'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </>
+                          )}
+
+                          {form.watch('capabilities')?.includes('textToSpeech') && (
+                            <>
+                              <FormField
+                                control={form.control}
+                                name='voices_text'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>{t('TTS voices')}</FormLabel>
+                                    <FormControl>
+                                      <Textarea
+                                        rows={3}
+                                        placeholder='Alloy:alloy'
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name='audio_formats'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>{t('Audio formats')}</FormLabel>
+                                    <FormControl>
+                                      <TagInput
+                                        value={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder='mp3, wav'
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </>
+                          )}
+                        </>
+                      )}
                     </SideDrawerSection>
 
                     {/* Status & Sync */}

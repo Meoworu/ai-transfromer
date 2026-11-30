@@ -30,12 +30,10 @@
         <div class="promptFooter">
           <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" class="modelSelect" filterable :loading="modelsLoading" :disabled="generating" placeholder="选择模型" aria-label="生成模型" noDataText="请先在设置中添加模型" placement="top-start" @update:modelValue="model = $event" @visibleChange="(visible: boolean) => visible && loadModels()">
             <template v-if="!selectedModel" #prefix><icon-sparkles :size="17" /></template>
-            <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
-            <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-              <el-option v-for="item in provider.models" :key="item.modelId" :label="item.label" :value="getNodeModelKey(item)">
-                <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
-              </el-option>
-            </el-option-group>
+            <template #label="{ label }"><modelLabel :label="label" /></template>
+            <el-option v-for="item in flatModels" :key="item.key" :label="item.displayLabel" :value="item.key">
+              <modelLabel :label="item.displayLabel" />
+            </el-option>
           </modelSelect>
           <div class="promptActions">
             <el-button class="sendButton" :icon="IconArrowUp" :loading="generating" :disabled="!prompt.trim() || !selectedModel || generating || !textReady" title="生成" aria-label="生成" @click="generateText" />
@@ -53,10 +51,9 @@
 
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from "vue";
-import { ElAlert, ElButton, ElCard, ElDialog, ElOption, ElOptionGroup, ElMessage, ElMessageBox } from "element-plus";
+import { ElAlert, ElButton, ElCard, ElDialog, ElOption, ElMessage, ElMessageBox } from "element-plus";
 import { IconEdit, IconFileText, IconSparkles, IconArrowUp } from "@tabler/icons-vue";
-import { getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelSelection, z, type NodeAiModel, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
+import { filterNodeLanguageModels, formatFlatNodeModels, getNodeModelIdentity, nodeSkeleton, nodeTools, useNode, useNodeModelSelection, z, type NodeAiModel, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
@@ -97,11 +94,13 @@ watch([() => outputs.value.text.value, () => node.selected || !!documentContext?
 const data = computed(() => node.data as typeof node.data & { prompt?: string; promptModel?: PromptModel; model?: string; textPath?: string; textSnapshot?: string });
 const prompt = computed({ get: () => data.value.prompt ?? "", set: (value: string) => { data.value.prompt = value; } });
 const model = computed({ get: () => data.value.model ?? "", set: (value: string) => { data.value.model = value; } });
-const models = ref<NodeAiModel[]>([]);
+const rawModels = ref<NodeAiModel[]>([]);
+const hasImageReference = computed(() => refList.value.some(item => item.dataType === "IMAGE"));
+const models = computed(() => filterNodeLanguageModels(rawModels.value, { vision: hasImageReference.value }));
+const flatModels = computed(() => formatFlatNodeModels(models.value));
 const modelsLoading = ref(false);
 const generating = ref(false);
 const selectedModel = useNodeModelSelection(models, model);
-const modelGroups = computed(() => groupNodeModels(models.value));
 const textReady = ref(false);
 const textReloading = ref(false);
 const textPath = `assets/${node.id}/content.md`;
@@ -217,10 +216,9 @@ async function loadModels() {
   if (modelsLoading.value) return;
   modelsLoading.value = true;
   try {
-    models.value = await ai.getModels();
+    rawModels.value = await ai.getModels();
     if (!model.value) {
-      const first = modelGroups.value[0]?.models[0];
-      model.value = first ? getNodeModelKey(first) : "";
+      model.value = flatModels.value[0]?.key ?? "";
     }
   } catch (error) {
     if (error instanceof Error && error.name !== "AbortError") ElMessage.error(error.message);

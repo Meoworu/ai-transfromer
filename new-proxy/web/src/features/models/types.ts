@@ -35,6 +35,32 @@ export interface BoundChannel {
  */
 export type ModelSquareState = 'visible' | 'unavailable' | 'hidden' | 'partial'
 
+export interface ModelDurationResolution {
+  duration: number[]
+  resolution: string[]
+}
+
+export interface ModelVoiceOption {
+  title: string
+  voice: string
+}
+
+export interface ModelCapabilityConfig {
+  explicit: boolean
+  capabilities: string[]
+  max_reference_images?: number
+  supports_native_mask?: boolean
+  image_sizes?: string[]
+  image_ratios?: string[]
+  video_modes?: string[]
+  video_ratios?: string[]
+  duration_resolution_map?: ModelDurationResolution[]
+  video_audio?: string
+  voices?: ModelVoiceOption[]
+  audio_formats?: string[]
+  reasoning_levels?: string[]
+}
+
 export interface Model {
   square_state?: ModelSquareState
   has_metadata?: boolean
@@ -46,6 +72,7 @@ export interface Model {
   tags?: string
   vendor_id?: number
   endpoints?: string
+  capabilities?: ModelCapabilityConfig | null
   supported_endpoints?: string[]
   status: number
   sync_official: number

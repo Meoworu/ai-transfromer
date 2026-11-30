@@ -70,16 +70,14 @@
             @update:modelValue="selectModel"
             @visibleChange="(visible: boolean) => visible && loadModels().catch((error) => showNodeError(error, '模型读取失败'))">
             <template v-if="!selectedModel" #prefix><icon-sparkles :size="17" /></template>
-            <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
-            <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
-              <el-option
-                v-for="item in provider.models"
-                :key="item.modelId"
-                :label="item.label"
-                :value="getNodeModelKey(item)">
-                <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
-              </el-option>
-            </el-option-group>
+            <template #label="{ label }"><modelLabel :label="label" /></template>
+            <el-option
+              v-for="item in flatModels"
+              :key="item.key"
+              :label="item.displayLabel"
+              :value="item.key">
+              <modelLabel :label="item.displayLabel" />
+            </el-option>
           </modelSelect>
           <imageGenerationSettings
             v-if="editor?.mode !== 'inpaint'"
@@ -119,10 +117,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCard, ElOption, ElOptionGroup, ElLoading, ElImageViewer } from "element-plus";
+import { ElButton, ElCard, ElOption, ElLoading, ElImageViewer } from "element-plus";
 import { IconCheck, IconPhotoAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconLayoutGrid, IconBrush, IconPencil, IconSun, IconCameraRotate, IconPanoramaHorizontal, IconChevronDown } from "@tabler/icons-vue";
-import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
+import { filterNodeMediaModels, findNodeModel, formatFlatNodeModels, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
@@ -166,7 +163,28 @@ data.value.size ??= "";
 data.value.ratio ??= "16:9";
 data.value.other ??= {};
 const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference } = useNodeReferences();
-const models = shallowRef<NodeMediaModel[]>([]);
+const rawModels = shallowRef<NodeMediaModel[]>([]);
+const models = computed(() => {
+  const inpaint = data.value.inpaint;
+  if (inpaint) {
+    const extraRefs = refList.value.filter(item => item.dataType === "IMAGE" && item.value?.url !== inpaint.source).length;
+    return filterNodeMediaModels(rawModels.value, {
+      type: "image",
+      capability: "imageInpainting",
+      referenceImageCount: 2 + (inpaint.images?.length ?? 0) + extraRefs,
+    });
+  }
+  const imageRefCount = refList.value.filter(item => item.dataType === "IMAGE").length;
+  if (imageRefCount > 0) {
+    return filterNodeMediaModels(rawModels.value, {
+      type: "image",
+      capability: "imageToImage",
+      referenceImageCount: imageRefCount,
+    });
+  }
+  return filterNodeMediaModels(rawModels.value, { type: "image", capability: "textToImage" });
+});
+const flatModels = computed(() => formatFlatNodeModels(models.value));
 const modelsLoading = ref(false);
 const uploading = ref(false);
 const fileInput = ref<HTMLInputElement>();
@@ -199,11 +217,10 @@ const generationState = useNodeGeneration(outputs, () => generationController?.a
 const { generating, pendingRecovery, cancelling } = generationState;
 let generation: Promise<void> | undefined;
 let modelsRequest: Promise<void> | undefined;
-watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
+watch(generating, value => { if (!value && !disposed && !deleting.value && !rawModels.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
 const selectedModel = useNodeModelSelection(models, computed({ get: () => data.value.model, set: value => { data.value.model = value; } }));
 const modelMemory = useNodeModelMemory("image");
 const { sizeOptions, ratioOptions } = useImageModelForm(data, selectedModel);
-const modelGroups = computed(() => groupNodeModels(models.value));
 const generationPrompt = computed(() =>
   [
     (editor.value?.mode === "inpaint" ? data.value.inpaintPrompt : data.value.prompt).trim(),
@@ -303,10 +320,10 @@ function loadModels() {
   modelsLoading.value = true;
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
-    models.value = items.filter((item) => item.type === "image");
+    rawModels.value = items.filter((item) => item.type === "image");
     // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
     if (!data.value.model) {
-      const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
+      const choice = findNodeModel(models.value, modelMemory.get()) ?? models.value[0];
       data.value.model = choice ? getNodeModelKey(choice) : "";
     }
   }).finally(() => {

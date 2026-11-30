@@ -7,6 +7,9 @@ import { t } from "@/lib/i18n";
 
 export async function getAgentModelConfiguration(providerId: string, modelId: string, thinkingLevel?: ThinkingLevel) {
   const configured = await getConfiguredModel(providerId, modelId);
+  if (!configured.capabilities.includes("tools")) {
+    throw Object.assign(new Error("所选模型不支持工具调用，请更换支持工具调用的模型"), { status: 400 });
+  }
   const actor = currentIdentity();
   if (configured.execution && !actor) throw Object.assign(new Error("请先登录 Toonflow"), { status: 401 });
   // ACT: 旧版用 off 保存默认档位；模型未声明关闭能力时按默认处理，显式支持 off 的模型仍可关闭。
@@ -38,8 +41,7 @@ export async function createAgentModel(providerId: string, modelId: string, thin
       // ACT: 默认不传推理参数，避免 SDK 把内部 off 升到模型支持的首档。
       id: model.id, name: model.label, reasoning: configured.thinkingLevel === undefined ? false : model.reasoning, thinkingLevelMap: model.thinkingLevelMap,
       compat: configured.thinkingLevel === undefined ? { ...model.compat, supportsMidConvoEffort: false } : model.compat,
-      // ACT: 保留图片输入，由实际供应方判断该模型是否支持。
-      input: ["text", "image"],
+      input: configured.capabilities.includes("vision") ? ["text", "image"] : ["text"],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       contextWindow: model.contextWindow, maxTokens: model.maxOutputTokens,
     }],

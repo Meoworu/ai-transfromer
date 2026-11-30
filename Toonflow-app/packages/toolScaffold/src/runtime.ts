@@ -77,6 +77,17 @@ export interface CanvasContext extends CanvasInfo {
   call(request: CanvasToolCall, signal?: AbortSignal): Promise<unknown>;
 }
 
+export type MediaModelCapability =
+  | "textToImage"
+  | "imageToImage"
+  | "imageInpainting"
+  | "textToVideo"
+  | "imageToVideo"
+  | "firstLastFrameToVideo"
+  | "textToSpeech"
+  | "textToAudio"
+  | "speechToText";
+
 export interface MediaModel {
   rules?: Rule[];
   supportsPrice?: boolean;
@@ -85,12 +96,17 @@ export interface MediaModel {
   modelId: string;
   label: string;
   type: "image" | "video" | "audio";
+  capabilities?: MediaModelCapability[];
+  maxReferenceImages?: number;
+  supportsNativeMask?: boolean;
   mode?: unknown;
   imageSizes?: string[];
   imageRatios?: string[];
+  videoRatios?: string[];
   durationResolutionMap?: { duration: number[]; resolution: string[] }[];
   audio?: boolean | "optional";
   voices?: { title: string; voice: string }[];
+  audioFormats?: string[];
 }
 
 export interface MediaReference {

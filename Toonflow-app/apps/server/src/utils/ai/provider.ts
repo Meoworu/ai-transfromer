@@ -72,6 +72,14 @@ export function getConfiguredProviders() {
 
 const builtinModels: Model<KnownApi>[] = getBuiltinProviders().flatMap(provider => getBuiltinModels(provider));
 
+export function doesLocalModelSupportVision(providerId: string, modelId: string): boolean {
+  const matches = builtinModels.filter(item => item.id === modelId);
+  if (!matches.length) return true;
+  const exact = matches.find(item => item.provider.toLowerCase() === providerId.toLowerCase());
+  const candidates = exact ? [exact] : matches;
+  return candidates.some(item => item.input.includes("image"));
+}
+
 export function getModelReasoning(providerId: string, model: z.infer<typeof providerSchema>["models"][number], protocol: string) {
   const matches = builtinModels.filter(item => item.id === model.id);
   const base = matches.find(item => item.provider.toLowerCase() === providerId.toLowerCase() && item.api === protocol);
