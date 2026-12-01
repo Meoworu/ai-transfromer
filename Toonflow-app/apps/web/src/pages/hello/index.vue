@@ -20,7 +20,7 @@
       </div>
       <div v-else class="welcomeContent">
         <h1 id="welcomeTitle">快速开始</h1>
-        <p class="description">登录 Toonflow 即可免配置快速开始，直接开启创作。</p>
+        <p class="description">登录 Loomora Studio 即可免配置快速开始，直接开启创作。</p>
         <p v-if="accountLoading" class="accountLoading">正在读取账号状态…</p>
         <accountPanel v-else-if="!loggedIn && !isRemoteConnection" class="accountContent" @loggedIn="startWithAccount" />
         <el-alert v-else-if="isRemoteConnection && !loggedIn" title="远程连接暂不支持账号登录，请切回本机登录" type="info" :closable="false" />
@@ -39,14 +39,14 @@
 
       <footer class="pageFooter">
         <el-button class="deviceLink" size="small" :icon="IconDevices" @click="mobileConnectVisible = true">{{ mobileConnectionLabel }}</el-button>
-        <p>© {{ new Date().getFullYear() }} Toonflow · 保留所有权利。</p>
+        <p>© {{ new Date().getFullYear() }} Loomora Studio · 保留所有权利。</p>
       </footer>
     </section>
     <div class="artPanel" aria-hidden="true">
       <bg class="artBg" />
       <div class="artBrand">
         <span class="artLogo" v-html="logoSvg" />
-        <span class="artName">Toonflow</span>
+        <span class="artName">Loomora</span>
       </div>
     </div>
     <mobileConnect v-model="mobileConnectVisible" />
@@ -63,7 +63,7 @@ import type { NewApiUser } from "@toonflow/server/channel";
 import http from "@/lib/http";
 import { useHelloStore } from "@/stores/hello";
 import anonymousData from "@/lib/anonymousData";
-import logoSvg from "@toonflow/assets/logo.svg?raw";
+import logoSvg from "@toonflow/assets/loomora.svg?raw";
 import bg from "./bg.vue";
 import languageSelect from "@/components/languageSelect.vue";
 import { mobileConnectionLabel } from "@/lib/mobile";

@@ -267,7 +267,7 @@
   "开始新对话": [
     "apps/web/src/components/agent/conversation/messageList.vue"
   ],
-  "你好，我是 Toonflow 助手": [
+  "你好，我是 Loomora 助手": [
     "apps/web/src/components/agent/conversation/messageList.vue"
   ],
   "从一个想法开始": [
@@ -6126,7 +6126,7 @@
   "快速开始": [
     "apps/web/src/pages/hello/index.vue"
   ],
-  "登录 Toonflow 即可免配置快速开始，直接开启创作。": [
+  "登录 Loomora Studio 即可免配置快速开始，直接开启创作。": [
     "apps/web/src/pages/hello/index.vue"
   ],
   "或": [
@@ -13168,5 +13168,41 @@
   ],
   "HTTPS 部署请配置 TOONFLOW_PLUGIN_SERVER_URL 与插件服务反向代理": [
     "apps/server/src/utils/pluginServer/gateway.ts"
+  ],
+  "请从当前安装渠道获取适合系统的完整安装包，关闭客户端后重新安装。": [
+    "apps/web/src/App.vue",
+    "apps/web/src/components/settings/panels/about/index.vue"
+  ],
+  "退出 Loomora Studio": [
+    "apps/web/src/components/desktopQuit.vue"
+  ],
+  "请从当前安装渠道获取更新": [
+    "apps/web/src/components/settings/panels/about/index.vue"
+  ],
+  "原项目 Toonflow · MIT 许可": [
+    "apps/web/src/components/settings/panels/about/index.vue"
+  ],
+  "账号登录需要 HTTPS 或本机连接，请通过 Loomora Studio 本机地址访问": [
+    "apps/web/src/components/settings/panels/account/index.vue"
+  ],
+  "Loomora 专属 API Key：{0}": [
+    "apps/web/src/components/settings/panels/account/index.vue"
+  ],
+  "旧 New API 账号如果使用用户名注册，请先在 New API 登录并绑定邮箱，再用邮箱登录 Loomora Studio": [
+    "apps/web/src/components/settings/panels/account/index.vue"
+  ],
+  "已退出 Loomora Studio，New API 会话撤销失败": [
+    "apps/web/src/components/settings/panels/account/index.vue",
+    "apps/web/src/pages/home/homeAccount.vue"
+  ],
+  "Loomora 每一个灵感，都值得被看见": [
+    "apps/web/src/components/settings/panels/general/ui.vue"
+  ],
+  "© {0} Loomora Studio · 保留所有权利。": [
+    "apps/web/src/pages/hello/index.vue"
+  ],
+  "项目仓库": [
+    "apps/web/src/pages/home/homeAccount.vue",
+    "apps/web/src/pages/workspace/index.vue"
   ]
 }

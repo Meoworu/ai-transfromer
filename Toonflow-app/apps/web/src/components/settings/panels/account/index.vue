@@ -1,14 +1,14 @@
 <template>
   <div class="accountPanel">
     <el-alert v-if="isRemoteConnection" title="远程连接暂不支持账号登录，请切回本机登录" type="info" :closable="false" />
-    <el-alert v-else-if="!accountTransportSupported && !account" title="账号登录需要 HTTPS 或本机连接，请通过 Toonflow 本机地址访问" type="warning" :closable="false" />
+    <el-alert v-else-if="!accountTransportSupported && !account" title="账号登录需要 HTTPS 或本机连接，请通过 Loomora Studio 本机地址访问" type="warning" :closable="false" />
     <section v-else-if="account" class="signedIn">
-      <img :src="logoUrl" alt="Toonflow" />
+      <img :src="logoUrl" alt="Loomora" />
       <div>
         <strong>{{ account.name }}</strong>
         <p>{{ account.email }}</p>
         <el-tag size="small" :type="account.toonflowKeyStatus === 'active' ? 'success' : account.toonflowKeyStatus === 'disabled' ? 'danger' : account.toonflowKeyStatus === 'missing' ? 'info' : 'warning'">
-          Toonflow 专属 API Key：{{ account.toonflowKeyStatus === 'active' ? '已就绪' : account.toonflowKeyStatus === 'disabled' ? '已停用' : account.toonflowKeyStatus === 'missing' ? '未开通或已删除' : '开通中' }}
+          Loomora 专属 API Key：{{ account.toonflowKeyStatus === 'active' ? '已就绪' : account.toonflowKeyStatus === 'disabled' ? '已停用' : account.toonflowKeyStatus === 'missing' ? '未开通或已删除' : '开通中' }}
         </el-tag>
         <el-button v-if="account.toonflowKeyStatus === 'pending' || account.toonflowKeyStatus === 'missing'" text :loading="submitting" @click="retryKey">{{ account.toonflowKeyStatus === 'missing' ? '创建专属 Key' : '重试开通' }}</el-button>
       </div>
@@ -17,7 +17,7 @@
     <section v-else class="authSection" aria-label="New API 账号登录与注册">
       <div class="authContent">
         <header class="authHeader">
-          <div class="authLogo"><img :src="logoUrl" alt="Toonflow" /></div>
+          <div class="authLogo"><img :src="logoUrl" alt="Loomora" /></div>
           <div class="authInfo"><h3>使用 New API 账号</h3><p>注册和登录共用 New API 账号</p></div>
           <el-segmented v-model="authTab" class="authTabs" :options="authOptions" :disabled="submitting" block aria-label="登录或注册" />
         </header>
@@ -25,7 +25,7 @@
         <el-alert v-if="config && !config.emailVerificationEnabled && authTab === 'register'" title="New API 当前未启用邮箱验证，注册后可直接使用邮箱登录" type="info" :closable="false" showIcon />
         <el-alert v-if="config?.turnstileEnabled" title="New API 启用了 Turnstile，请在 New API 控制台完成安全验证配置" type="warning" :closable="false" />
         <el-form v-if="authTab === 'login' && !verificationRequired" class="authForm" labelPosition="top" :disabled="submitting" @submit.prevent="submitLogin">
-          <p class="verificationHint">旧 New API 账号如果使用用户名注册，请先在 New API 登录并绑定邮箱，再用邮箱登录 Toonflow</p>
+          <p class="verificationHint">旧 New API 账号如果使用用户名注册，请先在 New API 登录并绑定邮箱，再用邮箱登录 Loomora Studio</p>
           <el-form-item label="邮箱"><el-input v-model="loginForm.email" type="email" autocomplete="email" placeholder="请输入邮箱" /></el-form-item>
           <el-form-item label="密码"><el-input v-model="loginForm.password" type="password" autocomplete="current-password" showPassword placeholder="请输入密码" /></el-form-item>
           <el-button class="submitButton" type="primary" nativeType="submit" :loading="submitting" :disabled="!loginReady">登录</el-button>
@@ -61,7 +61,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import logoUrl from "@toonflow/assets/logo.svg";
+import logoUrl from "@toonflow/assets/loomora.svg";
 import http from "@/lib/http";
 import { isCurrentNewApiAccountRequest, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
 import type { NewApiAccountConfig, NewApiLoginResult, NewApiUser } from "@toonflow/server/channel";
@@ -180,7 +180,7 @@ async function logout() {
       if (!current) {
         account.value = null;
         loginForm.password = "";
-        ElMessage.warning("已退出 Toonflow，New API 会话撤销失败");
+        ElMessage.warning("已退出 Loomora Studio，New API 会话撤销失败");
         return;
       }
     } catch { /* retain the current account UI when the server cannot confirm logout */ }

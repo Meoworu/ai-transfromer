@@ -16,7 +16,7 @@
           <el-dropdown-item v-if="!publicWeb" class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
             <span>{{ mobileConnectionLabel }}</span>
           </el-dropdown-item>
-          <el-dropdown-item class="accountMenuItem" :icon="IconBrandGithub" command="github">Github</el-dropdown-item>
+          <el-dropdown-item class="accountMenuItem" :icon="IconBrandGithub" command="github">项目仓库</el-dropdown-item>
           <el-dropdown-item v-if="loggedIn" class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
           <el-dropdown-item v-else-if="!isRemoteConnection" class="accountMenuItem" :icon="IconLogin" command="account">登录</el-dropdown-item>
         </el-dropdown-menu>
@@ -84,7 +84,7 @@ async function handleCommand(command: string) {
   if (command === "settings") emit("openSettings");
   if (command === "account") emit("openAccount");
   if (command === "deviceLink") emit("openDeviceLink");
-  if (command === "github") window.open("https://github.com/HBAI-Ltd/Toonflow-app", "_blank", "noopener,noreferrer");
+  if (command === "github") window.open("https://github.com/Meoworu/ai-transfromer", "_blank", "noopener,noreferrer");
   if (command !== "logout" || loggingOut.value) return;
   loggingOut.value = true;
   nextNewApiAccountRequestGeneration();
@@ -103,7 +103,7 @@ async function handleCommand(command: string) {
         const current = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
         if (!current) {
           newApiAccountUser.value = null;
-          ElMessage.warning("已退出 Toonflow，New API 会话撤销失败");
+          ElMessage.warning("已退出 Loomora Studio，New API 会话撤销失败");
           return;
         }
       } catch { /* keep the account visible when logout status cannot be confirmed */ }
