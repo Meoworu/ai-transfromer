@@ -4052,5 +4052,7 @@
   "项目仓库": "프로젝트 저장소",
   "© {0} Loomora Studio · 保留所有权利。": "© {0} Loomora Studio · 모든 권리 보유.",
   "退出 Loomora Studio": "Loomora Studio 종료",
-  "Loomora 每一个灵感，都值得被看见": "Loomora 모든 영감은 볼 가치가 있습니다"
+  "Loomora 每一个灵感，都值得被看见": "Loomora 모든 영감은 볼 가치가 있습니다",
+  "可在“设置 → 账号”中检查 New API 登录与专属 API Key。": "설정 → 계정에서 New API 로그인과 전용 API 키를 확인하세요.",
+  "New API 模型暂不可用：{0}": "New API 모델을 일시적으로 사용할 수 없습니다: {0}"
 }

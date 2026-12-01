@@ -13204,5 +13204,11 @@
   "项目仓库": [
     "apps/web/src/pages/home/homeAccount.vue",
     "apps/web/src/pages/workspace/index.vue"
+  ],
+  "可在“设置 → 账号”中检查 New API 登录与专属 API Key。": [
+    "apps/web/src/components/modelPopover.vue"
+  ],
+  "New API 模型暂不可用：{0}": [
+    "apps/web/src/components/modelPopover.vue"
   ]
 }

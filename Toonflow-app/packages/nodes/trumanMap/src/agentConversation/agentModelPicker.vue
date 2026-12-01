@@ -10,7 +10,7 @@
       </template>
       <el-form class="modelOptions" labelPosition="top" @submit.prevent>
         <el-form-item label="模型">
-          <modelSelect :modelValue="selected ? modelValue : ''" :empty="!flatModels.length" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '请先在 Toonflow 设置中添加文本模型'" @update:modelValue="select" @login="visible = false">
+          <modelSelect :modelValue="selected ? modelValue : ''" :empty="!flatModels.length" filterable :disabled="disabled" :teleported="false" :loading="loading" placeholder="选择模型" aria-label="选择模型" :noDataText="loading ? '读取模型…' : '当前没有可用模型'" @update:modelValue="select" @login="visible = false">
             <template #label="{ label }"><modelLabel :label="label" /></template>
             <el-option v-for="model in flatModels" :key="model.key" :label="model.displayLabel" :value="model.key">
               <modelLabel :label="model.displayLabel" />
@@ -18,7 +18,7 @@
           </modelSelect>
         </el-form-item>
         <el-form-item v-if="catalogNotice">
-          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${catalogNotice}`" description="其他已配置的模型不受影响；可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
+          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${catalogNotice}`" description="可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
         </el-form-item>
         <el-form-item v-if="levels.length" label="思考强度">
           <div class="reasoningGrid" role="radiogroup" aria-label="思考强度" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">

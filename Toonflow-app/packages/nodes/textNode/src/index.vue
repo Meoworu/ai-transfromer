@@ -28,7 +28,7 @@
         </div>
         <promptInput v-model="promptModel" v-model:text="prompt" :references="referenceMentions" />
         <div class="promptFooter">
-          <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" class="modelSelect" filterable :loading="modelsLoading" :disabled="generating" placeholder="选择模型" aria-label="生成模型" noDataText="请先在设置中添加模型" placement="top-start" @update:modelValue="model = $event" @visibleChange="(visible: boolean) => visible && loadModels()">
+          <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" class="modelSelect" filterable :loading="modelsLoading" :disabled="generating" placeholder="选择模型" aria-label="生成模型" noDataText="当前没有可用模型" placement="top-start" @update:modelValue="model = $event" @visibleChange="(visible: boolean) => visible && loadModels()">
             <template v-if="!selectedModel" #prefix><icon-sparkles :size="17" /></template>
             <template #label="{ label }"><modelLabel :label="label" /></template>
             <el-option v-for="item in flatModels" :key="item.key" :label="item.displayLabel" :value="item.key">

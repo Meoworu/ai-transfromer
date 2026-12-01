@@ -71,7 +71,10 @@ export async function readNodeModels<T>(type: ModelType, signal?: AbortSignal, f
       const status = result.newApi?.status;
       next.accountStatus = status === "ok" || status === "signedOut" || status === "error" ? status : undefined;
       next.notice = next.accountStatus === "error" && typeof result.newApi.message === "string" ? result.newApi.message : undefined;
-      return result.data as unknown[];
+      // New API 账号只展示中转模型；无此状态标记的多租户目录由网关授权。
+      return next.accountStatus
+        ? result.data.filter((model: { providerId?: string } | null) => model?.providerId === "newApi") as unknown[]
+        : result.data as unknown[];
     }).then(models => {
       next.models = models;
       next.pending = undefined;

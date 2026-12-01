@@ -21,7 +21,7 @@
       </template>
       <el-form class="modelOptions" labelPosition="top">
         <el-form-item label="模型">
-          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" :noDataText="newApiModelNotice ? `New API 模型暂不可用：${newApiModelNotice}` : '请先在设置中添加模型'" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
+          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" :noDataText="newApiModelNotice ? `New API 模型暂不可用：${newApiModelNotice}` : '当前没有可用模型'" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #label="{ label }"><modelLabel :label="label" /></template>
             <template v-if="flatModels.length && showLoginGuide" #header>
               <modelLoginGuide @login="visible = false" />
@@ -37,7 +37,7 @@
           </el-select>
         </el-form-item>
         <el-form-item v-if="newApiModelNotice">
-          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${newApiModelNotice}`" description="其他已配置的模型不受影响；可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
+          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${newApiModelNotice}`" description="可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
         </el-form-item>
         <el-form-item v-if="reasoningLevels.length" label="思考强度">
           <div class="reasoningSettings">

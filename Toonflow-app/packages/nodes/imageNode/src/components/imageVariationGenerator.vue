@@ -1,6 +1,6 @@
 <template>
   <footer class="variationFooter">
-    <modelSelect :modelValue="selectedModel ? settings.model : ''" :empty="!models.length" modelType="media" class="modelSelect" filterable :loading="modelsLoading" :disabled="busy" placeholder="选择图片模型" :aria-label="`${label}模型`" noDataText="请先在设置中添加图片模型" placement="top-start" @update:modelValue="settings.model = $event" @visibleChange="(visible: boolean) => visible && refreshModels()">
+    <modelSelect :modelValue="selectedModel ? settings.model : ''" :empty="!models.length" modelType="media" class="modelSelect" filterable :loading="modelsLoading" :disabled="busy" placeholder="选择图片模型" :aria-label="`${label}模型`" noDataText="当前没有可用模型" placement="top-start" @update:modelValue="settings.model = $event" @visibleChange="(visible: boolean) => visible && refreshModels()">
       <template #label="{ label }"><modelLabel :label="label" /></template>
       <el-option v-for="model in flatModels" :key="model.key" :label="model.displayLabel" :value="model.key">
         <modelLabel :label="model.displayLabel" />

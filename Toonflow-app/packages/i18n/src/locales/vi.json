@@ -4052,5 +4052,7 @@
   "项目仓库": "Kho mã dự án",
   "© {0} Loomora Studio · 保留所有权利。": "© {0} Loomora Studio · Bảo lưu mọi quyền.",
   "退出 Loomora Studio": "Thoát Loomora Studio",
-  "Loomora 每一个灵感，都值得被看见": "Loomora Mọi nguồn cảm hứng đều xứng đáng được nhìn thấy"
+  "Loomora 每一个灵感，都值得被看见": "Loomora Mọi nguồn cảm hứng đều xứng đáng được nhìn thấy",
+  "可在“设置 → 账号”中检查 New API 登录与专属 API Key。": "Kiểm tra đăng nhập New API và khóa API riêng trong Cài đặt → Tài khoản.",
+  "New API 模型暂不可用：{0}": "Các mô hình New API tạm thời không khả dụng: {0}"
 }

@@ -4052,5 +4052,7 @@
   "项目仓库": "Proje deposu",
   "© {0} Loomora Studio · 保留所有权利。": "© {0} Loomora Studio · Tüm hakları saklıdır.",
   "退出 Loomora Studio": "Loomora Studio'den çık",
-  "Loomora 每一个灵感，都值得被看见": "Loomora Her ilham görülmeyi hak eder"
+  "Loomora 每一个灵感，都值得被看见": "Loomora Her ilham görülmeyi hak eder",
+  "可在“设置 → 账号”中检查 New API 登录与专属 API Key。": "Ayarlar → Hesap bölümünde New API oturumunu ve özel API anahtarını kontrol edin.",
+  "New API 模型暂不可用：{0}": "New API modelleri geçici olarak kullanılamıyor: {0}"
 }

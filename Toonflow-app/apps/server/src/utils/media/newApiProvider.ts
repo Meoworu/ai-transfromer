@@ -87,7 +87,7 @@ async function pollAndDownloadNewApiVideo(
     const statusResponse = await sendToonflowIntegrationRequest(`/videos/${encodeURIComponent(remoteTaskId)}`, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal,
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
       expectedUserId,
     });
     if (!statusResponse.ok) {
@@ -102,11 +102,14 @@ async function pollAndDownloadNewApiVideo(
       status?: string;
       fail_reason?: string;
       error?: { message?: string } | string;
+      data?: { status?: string; fail_reason?: string; error?: { message?: string } | string };
     };
-    const status = String(payload.status ?? "").toLowerCase();
+    const task = payload.status ? payload : payload.data ?? payload;
+    const status = String(task.status ?? "").toLowerCase();
+    if (!status) throw new Error("New API 未返回视频任务状态，请复查任务获取结果");
     if (status === "failed" || status === "failure" || status === "cancelled" || status === "canceled") {
-      const reason = (typeof payload.error === "object" ? payload.error?.message : payload.error)
-        || payload.fail_reason
+      const reason = (typeof task.error === "object" ? task.error?.message : task.error)
+        || task.fail_reason
         || "视频生成失败";
       taskFailure(reason, 400);
     }
@@ -130,7 +133,7 @@ async function pollAndDownloadNewApiVideo(
   signal?.throwIfAborted();
   const contentResponse = await sendToonflowIntegrationRequest(`/videos/${encodeURIComponent(remoteTaskId)}/content`, {
     method: "GET",
-    signal,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120000)]) : AbortSignal.timeout(120000),
     expectedUserId,
   });
   if (!contentResponse.ok) {
