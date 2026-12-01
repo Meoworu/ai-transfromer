@@ -63,11 +63,17 @@ const challenges = new Map<string, Challenge>();
 const accountClientAddress = new AsyncLocalStorage<string>();
 const upstreamRetryAt = new Map<string, number>();
 const accountHttpContext = new AsyncLocalStorage<Request>();
+const requestTransport = new WeakMap<Request, { remoteAddress: string; encrypted: boolean }>();
 // 目录查询的总时限，必须小于前端 15 秒的读取超时，超时后仍要返回本地模型。
 const catalogBudget = 9000;
 const catalogDeadline = new AsyncLocalStorage<AbortSignal>();
 
 export const newApiAccountContext: RequestHandler = (req, _res, next) => {
+  // 后台媒体任务可能晚于 HTTP 响应执行，连接关闭后 socket 的地址信息不再可靠。
+  requestTransport.set(req, {
+    remoteAddress: req.socket.remoteAddress ?? "",
+    encrypted: (req.socket as TLSSocket).encrypted === true,
+  });
   accountHttpContext.run(req, next);
 };
 
@@ -448,9 +454,10 @@ function isSessionAuthFailure(code?: string) {
 
 function resolveWorkspaceClientAddress(req: Request) {
   const origin = getAppOrigin(req);
-  const remoteAddress = req.socket.remoteAddress ?? "";
+  const transport = requestTransport.get(req);
+  const remoteAddress = transport?.remoteAddress ?? req.socket.remoteAddress ?? "";
   const localRequest = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(remoteAddress);
-  const secureRequest = (req.socket as TLSSocket).encrypted === true || (localRequest && origin.startsWith("https://"));
+  const secureRequest = (transport?.encrypted ?? (req.socket as TLSSocket).encrypted === true) || (localRequest && origin.startsWith("https://"));
   if (!secureRequest && !localRequest) fail(403, "远程账号登录需要 HTTPS");
   if (req.get("x-toonflow-workspace") !== "1" || req.res?.locals.multiTenantWeb) fail(403, "只允许 Toonflow 页面访问账号接口");
   if (isMobileLinkRequest(req)) fail(403, "设备互联不能访问账号认证接口");
@@ -551,7 +558,8 @@ function requireManagedRequestSession(expectedUserId?: number) {
 export function readCurrentNewApiUserId(): number | undefined {
   const req = accountHttpContext.getStore();
   if (!req || req.res?.locals.multiTenantWeb || isMobileLinkRequest(req) || req.get("x-toonflow-workspace") !== "1") return undefined;
-  return getSession(req)?.user.id;
+  if (!getSession(req)) return undefined;
+  return requireManagedRequestSession().boundUserId;
 }
 
 export async function sendToonflowIntegrationRequest(
