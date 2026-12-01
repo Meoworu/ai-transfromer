@@ -337,7 +337,7 @@ const activeShot = 3;
 
     &:focus-within {
       border-color: color-mix(in srgb, var(--el-color-primary) 55%, transparent);
-      box-shadow: 0 30px 60px -30px rgb(0 0 0 / 45%), 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+      box-shadow: 0 30px 60px -30px rgb(0 0 0 / 45%);
     }
 
     @media (prefers-reduced-motion: reduce) { transition: none; }

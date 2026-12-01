@@ -122,9 +122,9 @@ async function completeSetup() {
   grid-template-columns: 1fr 1fr;
   min-height: 100svh;
   padding: 8px;
-  background: var(--el-bg-color);
-  color: var(--el-text-color-primary);
-  font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--loomora-surface);
+  color: var(--loomora-text);
+  font-family: var(--loomora-font-body);
 
   .pageLanguage {
     position: fixed;
@@ -176,8 +176,9 @@ async function completeSetup() {
 
       h1 {
         margin: 0 0 12px;
+        font-family: var(--loomora-font-title);
         font-size: clamp(32px, 3.4vw, 40px);
-        font-weight: 650;
+        font-weight: 500;
         line-height: 1.35;
         letter-spacing: -0.8px;
         text-align: center;
@@ -290,8 +291,8 @@ async function completeSetup() {
     padding: 28px;
     border-radius: calc(var(--ui-radius) * 1.125);
     overflow: hidden;
-    background: radial-gradient(ellipse at 76% 82%, #f3dcb1 0%, transparent 46%), radial-gradient(ellipse at 25% 52%, #667ab5 0%, transparent 52%),
-      radial-gradient(ellipse at 90% 18%, #369889 0%, transparent 48%), linear-gradient(145deg, #123f38, #467f72 48%, #a8c9ad);
+    background: radial-gradient(ellipse at 75% 70%, color-mix(in srgb, var(--el-color-primary) 16%, transparent), transparent 56%),
+      linear-gradient(145deg, var(--loomora-surface-raised), var(--loomora-canvas));
 
     .artBg {
       z-index: 0;
@@ -303,7 +304,7 @@ async function completeSetup() {
       display: flex;
       align-items: center;
       gap: 12px;
-      color: #fff;
+      color: var(--loomora-text);
 
       .artLogo {
         width: 44px;
@@ -316,9 +317,6 @@ async function completeSetup() {
           height: 100%;
         }
 
-        :deep(path) {
-          fill: #fff;
-        }
       }
 
       .artName {

@@ -60,6 +60,10 @@ function openAccountSettings() {
 </script>
 
 <style lang="scss" scoped>
+:deep(.el-select__wrapper) {
+  font-family: var(--loomora-font-mono, ui-monospace, monospace);
+}
+
 .modelCatalogHeader {
   display: flex;
   align-items: flex-start;

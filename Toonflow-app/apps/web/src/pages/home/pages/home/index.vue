@@ -2,8 +2,9 @@
   <div class="homePanel">
     <section class="creationPanel" aria-label="创建项目">
       <div class="brand">
-        <el-image class="brandLogo" :src="logoUrl" fit="contain" alt="Loomora" />
-        <h1>今天要做点什么？</h1>
+        <span class="eyebrow">你的创作空间</span>
+        <h1>把想法做成画面</h1>
+        <p>写下一个想法，从这里开始创作。</p>
       </div>
       <div class="promptArea">
         <el-card class="promptCard" :class="{ draggingAttachments }" shadow="never" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
@@ -35,7 +36,7 @@
     </section>
     <section class="previewSection" aria-labelledby="homeProjectsTitle">
       <div class="sectionHeader">
-        <h2 id="homeProjectsTitle">项目</h2>
+        <div class="sectionTitle"><h2 id="homeProjectsTitle">最近项目</h2><p>从上次停下的地方继续</p></div>
         <button class="moreButton" type="button" @click="emit('showSection', 'projects')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
       </div>
       <div class="previewGrid">
@@ -45,7 +46,7 @@
     </section>
     <section v-if="exploreProjects.length" class="previewSection" aria-labelledby="homeExploreTitle">
       <div class="sectionHeader">
-        <h2 id="homeExploreTitle">探索</h2>
+        <div class="sectionTitle"><h2 id="homeExploreTitle">探索灵感</h2></div>
         <button class="moreButton" type="button" @click="emit('showSection', 'explore')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
       </div>
       <div class="previewGrid exploreGrid">
@@ -67,7 +68,6 @@ import modelPopover from "@/components/modelPopover.vue";
 import attachmentList from "@/components/agent/attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "@/components/agent/textAttachments";
 import type { AgentAttachment } from "@/components/agent/types";
-import logoUrl from "@toonflow/assets/loomora.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import http from "@/lib/http";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
@@ -286,35 +286,39 @@ async function restoreAttachment(index: number) {
 
 <style lang="scss" scoped>
 .homePanel {
-  max-width: 1040px;
-  margin: clamp(32px, 6vh, 64px) auto 0;
+  max-width: 1120px;
+  margin: clamp(40px, 7vh, 88px) auto 0;
+  color: var(--loomora-text);
 
   .creationPanel {
-    margin-bottom: 56px;
+    position: relative;
+    max-width: 980px;
+    margin: 0 auto clamp(62px, 9vh, 96px);
 
     .brand {
       display: flex;
-      align-items: center;
-      gap: clamp(8px, 1vw, 12px);
-      margin-bottom: 28px;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-bottom: 32px;
 
-      .brandLogo {
-        flex-shrink: 0;
-        width: clamp(28px, 3.4vw, 44px);
-        height: clamp(28px, 3.4vw, 44px);
-
-        .dark & {
-          filter: invert(1);
-        }
+      .eyebrow {
+        margin-bottom: 18px;
+        color: var(--el-color-primary);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
       }
 
       h1 {
         margin: 0;
-        font-size: clamp(22px, 3vw, 34px);
+        font-family: var(--loomora-font-title);
+        font-size: clamp(2.25rem, 4.2vw, 3.75rem);
         font-weight: 500;
-        line-height: 1.3;
-        letter-spacing: -0.5px;
+        line-height: 1.16;
+        letter-spacing: -0.035em;
       }
+
+      p { margin: 15px 0 0; color: var(--loomora-text-muted); font-size: 1rem; line-height: 1.6; }
     }
 
     .promptArea {
@@ -322,19 +326,19 @@ async function restoreAttachment(index: number) {
 
       .promptCard {
         position: relative;
-        border-radius: calc(var(--ui-radius) * 3);
-        border-color: var(--el-border-color-light);
-        background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-        box-shadow: 0 12px 36px rgb(0 0 0 / 6%), inset 0 1px 0 color-mix(in srgb, var(--el-text-color-primary) 4%, transparent);
+        border-radius: 22px;
+        border-color: var(--loomora-border);
+        background: var(--loomora-surface-raised);
+        box-shadow: 0 12px 40px rgb(64 45 30 / 7%), 0 1px 0 color-mix(in srgb, var(--loomora-text) 5%, transparent) inset;
         transition: border-color 0.2s, box-shadow 0.2s;
 
         &:focus-within, &.draggingAttachments {
           border-color: var(--el-color-primary-light-5);
-          box-shadow: 0 12px 36px rgb(0 0 0 / 6%), 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+          box-shadow: 0 12px 40px rgb(64 45 30 / 7%);
         }
 
         :deep(.el-card__body) {
-          padding: 20px 22px 8px;
+          padding: 28px 32px 16px;
         }
 
         .attachmentDropOverlay {
@@ -364,12 +368,12 @@ async function restoreAttachment(index: number) {
           padding: 4px 0;
           box-shadow: none;
           background: transparent;
-          font-size: 15px;
+          font-size: 1.0625rem;
           line-height: 1.9;
         }
 
         :deep(.el-card__footer) {
-          padding: 8px 14px 14px;
+          padding: 12px 24px 20px;
           border-top: 0;
           background: transparent;
         }
@@ -424,6 +428,7 @@ async function restoreAttachment(index: number) {
             .modelSelect {
               min-width: 0;
               max-width: 280px;
+              font-family: var(--loomora-font-mono);
 
               :deep(.el-select__wrapper) {
                 height: 36px;
@@ -468,19 +473,28 @@ async function restoreAttachment(index: number) {
   }
 
   .previewSection {
-    margin-bottom: 40px;
+    margin-bottom: 56px;
 
     .sectionHeader {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
+
+      .sectionTitle {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+
+        p { margin: 0; color: var(--loomora-text-muted); font-size: 0.8125rem; }
+      }
 
       h2 {
         margin: 0;
-        font-size: 18px;
-        font-weight: 600;
+        font-family: var(--loomora-font-title);
+        font-size: 1.6875rem;
+        font-weight: 500;
         line-height: 1.5;
       }
 
@@ -490,10 +504,10 @@ async function restoreAttachment(index: number) {
         flex-shrink: 0;
         gap: 4px;
         min-height: 32px;
-        padding: 0 10px 0 12px;
+        padding: 0 2px;
         border: 0;
         border-radius: calc(var(--ui-radius) * 2);
-        background: var(--el-color-primary-light-9);
+        background: transparent;
         color: var(--el-color-primary);
         font: inherit;
         font-size: 14px;
@@ -501,7 +515,7 @@ async function restoreAttachment(index: number) {
         cursor: pointer;
         transition: background-color 0.2s;
 
-        &:hover { background: var(--el-color-primary-light-8); }
+        &:hover { text-decoration: underline; }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
         &:dir(rtl) svg { transform: scaleX(-1); }
 
@@ -509,14 +523,19 @@ async function restoreAttachment(index: number) {
       }
     }
 
-    // 最宽 1040px 时项目区排 4 列（新建卡片加最近 3 个项目），卡片接近正方形；探索区 3 个作品排满一行。
     .previewGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+      gap: 20px;
 
       &.exploreGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
     }
+  }
+
+  @media (max-width: 640px) {
+    margin-top: 40px;
+    .creationPanel .brand { margin-bottom: 24px; }
+    .creationPanel .promptArea .promptCard :deep(.el-card__body) { padding: 20px 20px 10px; }
   }
 }
 </style>

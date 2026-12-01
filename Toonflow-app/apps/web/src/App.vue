@@ -6,7 +6,7 @@
           <component :is="currentComponent" />
         </transition>
       </router-view>
-      <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
+      <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" :active="workspaceStore.projectLoading" />
       <ffmpegRequired v-if="currentUser?.role !== 'user'" />
       <desktopQuit v-if="actualPlatform.isDesktop" />
       <el-dialog v-model="updateReadyVisible" title="更新已就绪" width="min(480px, 92vw)" alignCenter appendToBody :closeOnClickModal="false">

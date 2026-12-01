@@ -1,6 +1,6 @@
 <template>
   <div class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
-    <bg class="pageBackground" :scrollTop="backgroundScrollTop" />
+    <bg class="pageBackground" :intensity="activeSection === 'home' ? 'soft' : 'normal'" />
     <homeAdvertisementCarousel class="topPromotion" :advertisements="advertisements.banners" placement="banner" :mode="advertisements.bannerMode" :interval="advertisements.bannerInterval" @activate="activateAdvertisement" />
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
@@ -33,7 +33,7 @@
         <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openAccount="settingsDialog?.openPanel('account')" />
       </div>
     </aside>
-    <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll" @scroll="backgroundScrollTop = $event.scrollTop">
+    <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll">
       <div class="pageBody">
         <el-main class="pageContent">
           <homePage v-show="activeSection === 'home'" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
@@ -62,7 +62,6 @@ import logoUrl from "@toonflow/assets/loomora.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
-import { waitForControlValue } from "@/lib/mcpControl";
 import settings from "@/components/settings/index.vue";
 import bg from "./bg.vue";
 import workspacePicker from "./workspacePicker.vue";
@@ -80,7 +79,6 @@ provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id)
 const advertisements = ref<HomeAdvertisements>({ banner: null, banners: [], bannerMode: "carousel", bannerInterval: 5, sidebar: [] });
 const sidebarCollapsed = ref(false);
 const pageScroll = ref<ScrollbarInstance>();
-const backgroundScrollTop = ref(0);
 const activeSection = ref("home");
 const homeSections = [
   { id: "home", label: "首页", icon: IconHome },
@@ -104,7 +102,6 @@ onUnmounted(() => {
 });
 watch([creating, opening], ([creating, opening]) => {
   if (creating || opening) {
-    workspaceStore.projectLoadingDrawn = false;
     workspaceStore.projectLoading = true;
   } else if (router.currentRoute.value.path !== "/workspace") {
     workspaceStore.projectLoading = false;
@@ -220,11 +217,6 @@ function showSection(section: string) {
 }
 
 async function enterWorkspace() {
-  await waitForControlValue(() => workspaceStore.projectLoadingDrawn || undefined, pageLifetime.signal).catch(error => {
-    if (!pageLifetime.signal.aborted) throw error;
-  });
-  if (pageLifetime.signal.aborted) return;
-  if (!document.hidden) await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   if (pageLifetime.signal.aborted) return;
   await router.push("/workspace");
 }
@@ -290,7 +282,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
   height: 100dvh;
   overflow: hidden;
   color: var(--el-text-color-primary);
-  background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-text-color-primary));
+  background: var(--loomora-surface);
   transition: grid-template-columns var(--sidebarMotion) ease;
 
   @media (prefers-reduced-motion: reduce) { transition: none; }
@@ -350,8 +342,8 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     padding: 20px 12px 16px;
     overflow-x: hidden;
     overflow-y: auto;
-    border-inline-end: 1px solid var(--el-border-color-lighter);
-    background: inherit;
+    border-inline-end: 1px solid var(--loomora-border);
+    background: var(--loomora-surface-raised);
     transition: flex-basis var(--sidebarMotion) ease, width var(--sidebarMotion) ease;
 
     .sidebarHeader {
@@ -378,7 +370,6 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
           height: 30px;
           transition: opacity var(--sidebarFade) ease;
 
-          .dark & { filter: invert(1); }
         }
 
         .brandName {
@@ -448,7 +439,11 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       &:hover:not(:disabled) { background: var(--el-fill-color); color: var(--el-text-color-primary); }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
       &:disabled { cursor: wait; opacity: 0.6; }
-      &.active { background: var(--el-fill-color-darker); color: var(--el-text-color-primary); font-weight: 500; }
+      &.active {
+        background: color-mix(in srgb, var(--el-color-primary) 13%, var(--loomora-surface-raised));
+        color: var(--loomora-text);
+        font-weight: 600;
+      }
     }
 
     .sidebarNav, .sidebarFooter { display: flex; flex-direction: column; gap: 4px; }

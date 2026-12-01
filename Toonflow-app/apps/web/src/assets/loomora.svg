@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Loomora">
-  <rect x="4" y="4" width="56" height="56" rx="17" fill="#16172d"/>
-  <path d="M17 18V46H47V40H23V18Z" fill="#f6f0dc"/>
-  <path d="M28 17V34H35V17Z" fill="#b9a2ff"/>
-  <path d="M40 17V34H47V17Z" fill="#b9a2ff"/>
-  <path d="M28 29H47V35H28Z" fill="#8de8d1"/>
+  <path d="M15 13v34c0 2.2 1.8 4 4 4h32" pathLength="1" fill="none" stroke="#b85c3b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27 15h20c2.2 0 4 1.8 4 4v20" pathLength="1" fill="none" stroke="#b85c3b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="33" cy="33" r="3.5" fill="#b85c3b"/>
 </svg>

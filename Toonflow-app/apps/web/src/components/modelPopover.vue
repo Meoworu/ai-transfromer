@@ -59,5 +59,6 @@ watch(() => !props.active || props.disabled, close => { if (close) selectRef.val
   width: 220px;
   max-width: 100%;
   min-width: 0;
+  font-family: var(--loomora-font-mono, ui-monospace, monospace);
 }
 </style>

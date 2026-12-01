@@ -21,10 +21,13 @@ const emit = defineEmits<{ create: [] }>();
 <style lang="scss" scoped>
 .projectLaunchCard {
   position: relative;
-  border-radius: calc(var(--ui-radius) * 2.5);
-  border-color: var(--el-border-color-lighter);
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-  box-shadow: var(--el-box-shadow-lighter);
+  border-radius: 18px;
+  border: 1px dashed color-mix(in srgb, var(--el-color-primary) 40%, var(--loomora-border));
+  background: color-mix(in srgb, var(--el-color-primary) 5%, var(--loomora-surface-raised));
+  box-shadow: none;
+  transition: border-color 0.2s, background-color 0.2s;
+
+  &:hover { border-color: var(--el-color-primary); background: color-mix(in srgb, var(--el-color-primary) 9%, var(--loomora-surface-raised)); }
 
   &:focus-within {
     border-color: var(--el-color-primary-light-5);
@@ -33,19 +36,19 @@ const emit = defineEmits<{ create: [] }>();
   .projectLaunch {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     gap: 12px;
     width: 100%;
     height: 100%;
-    min-height: 240px;
-    padding: 20px;
+    min-height: 230px;
+    padding: 24px;
     border: 0;
-    border-radius: calc(var(--ui-radius) * 2.5);
+    border-radius: 18px;
     background: transparent;
     color: inherit;
     font: inherit;
-    text-align: center;
+    text-align: start;
     cursor: pointer;
 
     &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
@@ -53,9 +56,9 @@ const emit = defineEmits<{ create: [] }>();
     .launchIcon {
       display: grid;
       place-items: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
       background: var(--el-color-primary);
       color: var(--el-color-white);
 
@@ -70,11 +73,14 @@ const emit = defineEmits<{ create: [] }>();
       display: flex;
       flex-direction: column;
       gap: 6px;
+      margin-top: auto;
 
-      .launchTitle { font-size: 15px; font-weight: 500; line-height: 1.8; }
+      .launchTitle { font-size: 1.125rem; font-weight: 600; line-height: 1.5; }
       .launchDescription { color: var(--el-text-color-regular); font-size: 13px; line-height: 1.6; }
     }
   }
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
 }
 @keyframes launchSpin {
   to { transform: rotate(360deg); }

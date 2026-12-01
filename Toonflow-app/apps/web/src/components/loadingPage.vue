@@ -1,73 +1,23 @@
 <template>
   <teleport to="body">
-    <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
-      <div class="logoWrap" :class="{ drawn, filling }" aria-hidden="true">
-        <div class="logoOutline" @animationend="finishDrawing">
-          <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
-        </div>
-        <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+    <div v-if="visible" class="loadingPage" role="status" aria-live="polite">
+      <div class="loadingContent">
+        <span class="loadingMark" v-html="logoSvg" aria-hidden="true" />
+        <p>正在打开画布</p>
       </div>
     </div>
   </teleport>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
-import logoRaw from "@toonflow/assets/loomora.svg?raw";
-import logoUrl from "@toonflow/assets/loomora.svg";
+import { watch } from "vue";
+import logoSvg from "@toonflow/assets/loomora.svg?raw";
 
 const props = defineProps<{ active: boolean }>();
 const visible = defineModel<boolean>("visible", { default: false });
-const drawn = defineModel<boolean>("drawn", { default: false });
-const logoDocument = new DOMParser().parseFromString(logoRaw, "image/svg+xml");
-// ACT: 仅拆分当前 Logo 的绝对 M 轮廓；相对路径需解析命令，填充始终复用原图。
-for (const [index, path] of [...logoDocument.querySelectorAll("path")].entries()) {
-  const contours = path.getAttribute("d")!.match(/M[^M]*/g)!;
-  path.replaceWith(...contours.map(contour => {
-    const outline = path.cloneNode(false) as SVGPathElement;
-    outline.setAttribute("d", contour);
-    outline.setAttribute("pathLength", "1");
-    outline.setAttribute("data-part", String(index));
-    return outline;
-  }));
-}
-const logoSvg = new XMLSerializer().serializeToString(logoDocument.documentElement);
-const logoElement = ref<HTMLElement>();
-const filling = ref(false);
-const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-const reducedMotion = ref(motionPreference.matches);
 
-function updateMotionPreference(event: MediaQueryListEvent) {
-  reducedMotion.value = event.matches;
-}
-motionPreference.addEventListener("change", updateMotionPreference);
-onBeforeUnmount(() => motionPreference.removeEventListener("change", updateMotionPreference));
-
-watch([() => props.active, reducedMotion], ([active, reducedMotion]) => {
-  if (active) {
-    if (!visible.value) {
-      drawn.value = false;
-      visible.value = true;
-    }
-    filling.value = false;
-  }
-  if (reducedMotion) {
-    drawn.value = true;
-    if (!active) visible.value = false;
-  } else if (!active && drawn.value && visible.value) {
-    filling.value = true;
-  }
-}, { immediate: true });
-
-function finishDrawing(event: AnimationEvent) {
-  if (event.target !== logoElement.value?.querySelector("path:last-of-type")) return;
-  drawn.value = true;
-  if (!props.active) filling.value = true;
-}
-
-function finishFilling() {
-  if (!props.active) visible.value = false;
-}
+// 加载层的生命期只由项目与画布就绪状态决定，不等待 SVG 动画事件。
+watch(() => props.active, active => { visible.value = active; }, { immediate: true, flush: "sync" });
 </script>
 
 <style lang="scss" scoped>
@@ -75,107 +25,58 @@ function finishFilling() {
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: var(--el-bg-color);
+  display: grid;
+  place-items: center;
+  background: var(--loomora-surface);
+  color: var(--loomora-text);
 
-  // 网格单独成层，用 transform 从中心缩小入场，不逐帧重绘背景尺寸。
   &::before {
     content: "";
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(var(--el-border-color) 1px, transparent 1px);
-    background-position: center;
-    background-size: 20px 20px;
-    animation: gridZoom 1.2s cubic-bezier(0.33, 1, 0.68, 1) both;
-
-    @media (prefers-reduced-motion: reduce) { animation: none; }
+    pointer-events: none;
+    background-image: radial-gradient(circle, var(--loomora-background-ink) 0.8px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.12;
+    mask-image: radial-gradient(ellipse at center, #000, transparent 60%);
   }
 
-  .logoWrap {
-    position: absolute;
-    top: 50dvh;
-    left: 50vw;
-    width: 96px;
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
+  .loadingContent {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 20px;
 
-    // 先沿轮廓投出黑色阴影再整体反相，暗色主题下即为亮色边缘辉光；描边与填充共用。
-    .dark & { filter: drop-shadow(0 0 3px rgb(0 0 0 / 60%)) invert(1); }
-
-    .logoOutline {
-      width: 100%;
+    .loadingMark {
+      display: block;
+      width: 76px;
+      height: 76px;
       line-height: 0;
-      will-change: opacity, filter;
-      // 时长不超过描边，避免收尾填充提前打断模糊过渡。
-      animation: logoFocus 0.7s ease-out both;
+      animation: markBreathe 1.8s ease-in-out 0.7s infinite;
 
-      :deep(svg) { display: block; width: 100%; height: auto; overflow: visible; }
+      :deep(svg) { display: block; width: 100%; height: 100%; }
       :deep(path) {
-        stroke: #000;
-        stroke-width: 14;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        fill: none;
         stroke-dasharray: 1;
         stroke-dashoffset: 1;
-        animation: logoDraw 0.65s linear both;
+        animation: markDraw 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
       }
-      :deep(path[data-part="1"]) { animation-delay: 0.08s; }
+      :deep(path:nth-child(2)) { animation-delay: 0.12s; }
+      :deep(circle) { transform-origin: center; animation: markCenter 0.3s ease-out 0.5s both; }
     }
 
-    .logoFill {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      will-change: opacity;
-    }
-
-    &.drawn .logoOutline :deep(path) { animation: none; stroke-dashoffset: 0; }
-    &.drawn .logoPulse { animation: logoPulse 0.9s ease-in-out infinite; will-change: opacity; }
-    &.filling {
-      .logoOutline { animation: logoOutlineOut 0.25s ease both; }
-      .logoPulse { animation-play-state: paused; }
-      .logoFill { animation: logoFill 0.25s ease both; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .logoOutline { opacity: 0; animation: none; }
-      .logoOutline :deep(path) { animation: none; }
-      &.drawn .logoPulse { animation: none; }
-      .logoFill { opacity: 1; }
-    }
+    p { margin: 0; color: var(--loomora-text-muted); font-size: 14px; letter-spacing: 0.04em; }
   }
 }
 
-@keyframes gridZoom {
-  from { opacity: 0; transform: scale(1.2); }
-  to { opacity: 1; transform: scale(1); }
-}
+@keyframes markDraw { to { stroke-dashoffset: 0; } }
+@keyframes markCenter { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes markBreathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
 
-@keyframes logoFocus {
-  from { opacity: 0; filter: blur(6px); }
-  to { opacity: 1; filter: blur(0); }
-}
-
-@keyframes logoDraw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes logoFill {
-  0% { opacity: 0; }
-  70%, 100% { opacity: 1; }
-}
-
-@keyframes logoOutlineOut {
-  0% { opacity: 1; }
-  70%, 100% { opacity: 0; }
-}
-
-@keyframes logoPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) {
+  .loadingPage .loadingContent .loadingMark {
+    animation: none;
+    :deep(path) { animation: none; stroke-dashoffset: 0; }
+    :deep(circle) { animation: none; }
+  }
 }
 </style>

@@ -39,10 +39,14 @@ const menuVisible = ref(false);
 <style lang="scss" scoped>
 .projectCard {
   position: relative;
-  border-radius: calc(var(--ui-radius) * 2.5);
-  border-color: var(--el-border-color-lighter);
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-  box-shadow: var(--el-box-shadow-lighter);
+  overflow: hidden;
+  border-radius: 18px;
+  border-color: var(--loomora-border);
+  background: var(--loomora-surface-raised);
+  box-shadow: 0 8px 26px rgb(64 45 30 / 6%);
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+
+  &:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--loomora-border)); box-shadow: 0 14px 32px rgb(64 45 30 / 10%); }
 
   &:focus-within { border-color: var(--el-color-primary-light-5); }
 
@@ -51,10 +55,10 @@ const menuVisible = ref(false);
     flex-direction: column;
     width: 100%;
     height: 100%;
-    min-height: 240px;
+    min-height: 230px;
     padding: 0;
     border: 0;
-    border-radius: calc(var(--ui-radius) * 2.5);
+    border-radius: 18px;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -71,15 +75,15 @@ const menuVisible = ref(false);
       width: 100%;
       min-width: 0;
       margin-top: auto;
-      padding: 12px 16px;
-      border-top: 1px solid var(--el-border-color-lighter);
+      padding: 14px 18px 16px;
+      border-top: 1px solid var(--loomora-border);
       background: transparent;
 
       .projectName {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: 14px;
+        font-size: 1rem;
         font-weight: 600;
         line-height: 1.5;
       }
@@ -121,6 +125,7 @@ const menuVisible = ref(false);
   }
 
   @media (prefers-reduced-motion: reduce) {
+    transition: none;
     .projectActions { transition: none; }
   }
 }

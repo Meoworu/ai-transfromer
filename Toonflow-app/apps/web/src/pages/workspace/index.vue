@@ -2,6 +2,7 @@
   <main class="workspacePage" :inert="workspaceStore.projectLoadingVisible" :style="{ '--agentWidth': `${agentVisible ? agentWidth : 0}px` }">
     <canvasPanel
       :key="workspaceStore.project?.directory"
+      :projectDirectory="workspaceStore.project?.directory"
       v-model:selectedTool="selectedTool"
       ref="canvasPanelRef"
       class="canvasPanel"
@@ -140,9 +141,24 @@ provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id)
 provide("modelLoginGuide", computed(() => !multiTenantEnabled.value && !newApiAccountUser.value ? modelLoginGuide : undefined));
 const helpVisible = ref(false);
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
-watch(() => canvasPanelRef.value?.canvasListReady, ready => {
-  workspaceStore.projectLoading = !ready;
-}, { immediate: true });
+let loadingProjectDirectory: string | undefined;
+let initialCanvasLoaded = false;
+watch(() => {
+  const panel = canvasPanelRef.value;
+  return {
+    directory: workspaceStore.project?.directory,
+    panelDirectory: panel?.projectDirectory,
+    canvasListReady: panel?.canvasListReady,
+    loadError: panel?.loadError,
+  };
+}, ({ directory, panelDirectory, canvasListReady, loadError }) => {
+  if (directory !== loadingProjectDirectory) {
+    loadingProjectDirectory = directory;
+    initialCanvasLoaded = false;
+  }
+  if (directory && panelDirectory === directory && (canvasListReady || loadError)) initialCanvasLoaded = true;
+  workspaceStore.projectLoading = !!directory && !initialCanvasLoaded;
+}, { immediate: true, flush: "sync" });
 onScopeDispose(() => { workspaceStore.projectLoading = false; });
 const documentPanelCache = shallowRef<{ directory: string; instance: InstanceType<typeof documentPanel> }>();
 const documentPanelRef = computed(() => documentPanelCache.value?.directory === workspaceStore.project?.directory ? documentPanelCache.value?.instance : undefined);
