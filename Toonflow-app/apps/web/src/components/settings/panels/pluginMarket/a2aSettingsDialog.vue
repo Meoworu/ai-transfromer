@@ -6,7 +6,7 @@
         <div class="directoryField"><el-input v-model="directory" dir="ltr" placeholder="选择允许团队操作的工作区" /><workspacePicker v-model="directory" :disabled="loading || saving" /></div>
       </el-form-item>
       <el-form-item label="文本模型">
-        <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" :active="visible" :disabled="loading || saving" />
+        <modelPopover v-model="selectedModel" :active="visible" :disabled="loading || saving" />
       </el-form-item>
       <el-form-item v-if="url" label="服务地址"><el-input :modelValue="url" dir="ltr" readonly /></el-form-item>
       <el-form-item v-if="token" label="访问令牌"><el-input :modelValue="token" type="password" dir="ltr" showPassword readonly autocomplete="off" /></el-form-item>
@@ -23,23 +23,20 @@
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
 import axios from "axios";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
 import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelPopover from "@/components/modelPopover.vue";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 import { modelChoices } from "@/stores/settings";
 
-type A2aSettings = { enabled: boolean; directory: string; token?: string; url: string; providerId?: string; modelId?: string; thinkingLevel?: ThinkingLevel };
+type A2aSettings = { enabled: boolean; directory: string; token?: string; url: string; providerId?: string; modelId?: string };
 const emit = defineEmits<{ saved: []; closed: [] }>();
 const visible = ref(true);
 const enabled = ref(false);
 const directory = ref("");
 const selectedModel = ref("");
 const selectedModelChoice = useNodeModelSelection(modelChoices, selectedModel);
-const thinkingLevel = ref<ThinkingLevel>();
-const reasoningEffort = computed({ get: () => thinkingLevel.value ?? "", set: (value: string) => { thinkingLevel.value = value ? value as ThinkingLevel : undefined; } });
 const token = ref("");
 const url = ref("");
 const loading = ref(true);
@@ -70,7 +67,6 @@ function applySettings(value: A2aSettings) {
   enabled.value = value.enabled;
   directory.value = value.directory;
   selectedModel.value = value.providerId && value.modelId ? JSON.stringify([value.providerId, value.modelId]) : "";
-  thinkingLevel.value = value.thinkingLevel;
   token.value = value.token ?? "";
   url.value = value.url;
   loaded.value = true;
@@ -85,7 +81,6 @@ async function save() {
     if (enabled.value && !model) throw new Error("请选择可用的文本模型");
     const { data } = await axios.put("/api/agents/a2a/save", {
       enabled: enabled.value, directory: directory.value.trim(), providerId: model?.providerId ?? "", modelId: model?.modelId ?? "",
-      ...(thinkingLevel.value ? { thinkingLevel: thinkingLevel.value } : {}),
     }, { headers });
     if (data.code !== 200) throw new Error(data.message || "保存 A2A 设置失败");
     applySettings(data.data);

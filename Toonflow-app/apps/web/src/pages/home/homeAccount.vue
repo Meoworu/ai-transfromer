@@ -4,7 +4,7 @@
       <button class="accountTrigger" type="button" :aria-label="loggedIn ? '账号与余额' : '更多'" :title="loggedIn ? accountName : '更多'" aria-haspopup="menu">
         <span v-if="loggedIn" class="accountInfo">
           <span class="accountName">{{ accountName }}</span>
-          <span v-if="showBalance" class="accountBalance" :title="balanceError || balanceText"><span>{{ publicWeb ? '余额' : '积分' }}</span><span>{{ publicWeb ? (balanceText || '—') : Math.max(0, newApiAccountUser?.quota ?? 0) }}</span></span>
+          <span v-if="showBalance" class="accountBalance" :title="balanceError || balanceText"><span>{{ publicWeb ? '余额' : '积分' }}</span><span>{{ publicWeb ? (balanceText || '—') : newApiQuotaText }}</span></span>
         </span>
         <icon-dots v-else class="moreIcon" :size="18" aria-hidden="true" />
         <span v-if="!loggedIn" class="moreLabel">更多</span>
@@ -13,32 +13,23 @@
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
-          <el-dropdown-item v-if="!publicWeb" class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
-            <span>{{ mobileConnectionLabel }}</span>
-          </el-dropdown-item>
-          <el-dropdown-item class="accountMenuItem" :icon="IconBrandGithub" command="github">项目仓库</el-dropdown-item>
           <el-dropdown-item v-if="loggedIn" class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
           <el-dropdown-item v-else-if="!isRemoteConnection" class="accountMenuItem" :icon="IconLogin" command="account">登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
-    <el-badge class="updateBadge" isDot :hidden="!hasDesktopUpdate">
-      <el-button class="updateButton" type="primary" plain size="small" :icon="IconDownload" :title="hasDesktopUpdate ? '发现新版本' : '检查更新'" aria-label="检查更新" @click="emit('openUpdate')"><span class="updateLabel">新版</span></el-button>
-    </el-badge>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { IconBrandGithub, IconDeviceDesktop, IconDownload, IconLogin, IconLogout, IconQrcode, IconSettings } from "@tabler/icons-vue";
+import { IconLogin, IconLogout, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
 import type { NewApiUser } from "@toonflow/server/channel";
 import http from "@/lib/http";
-import { isCurrentNewApiAccountRequest, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
+import { refreshNewApiSession, newApiQuotaText, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
-import { hasDesktopUpdate } from "@/stores/desktopUpdate";
-import { deviceHubEnabled, mobileConnection, mobileConnectionLabel } from "@/lib/mobile";
 import { isRemoteConnection } from "@/lib/platform";
 
 defineProps<{ collapsed: boolean }>();
@@ -60,11 +51,7 @@ async function refreshBalance(force = false) {
     const now = Date.now();
     if (now - lastAccountSyncAt < (force ? 3000 : 15000)) return;
     lastAccountSyncAt = now;
-    try {
-      const generation = nextNewApiAccountRequestGeneration();
-      const user = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
-      if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = user;
-    } catch { /* keep the last known account state while offline */ }
+    await refreshNewApiSession().catch(() => {});
     return;
   }
   const request = new AbortController();
@@ -83,8 +70,6 @@ async function refreshBalance(force = false) {
 async function handleCommand(command: string) {
   if (command === "settings") emit("openSettings");
   if (command === "account") emit("openAccount");
-  if (command === "deviceLink") emit("openDeviceLink");
-  if (command === "github") window.open("https://github.com/Meoworu/ai-transfromer", "_blank", "noopener,noreferrer");
   if (command !== "logout" || loggingOut.value) return;
   loggingOut.value = true;
   nextNewApiAccountRequestGeneration();
@@ -94,6 +79,7 @@ async function handleCommand(command: string) {
       window.location.reload();
     } else {
       await http({ method: "POST", url: "/api/account/logout" });
+      nextNewApiAccountRequestGeneration();
       newApiAccountUser.value = null;
       ElMessage.success("已退出登录");
     }
@@ -102,6 +88,7 @@ async function handleCommand(command: string) {
       try {
         const current = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
         if (!current) {
+          nextNewApiAccountRequestGeneration();
           newApiAccountUser.value = null;
           ElMessage.warning("已退出 Loomora Studio，New API 会话撤销失败");
           return;
@@ -115,7 +102,7 @@ async function handleCommand(command: string) {
 }
 
 const syncVisibleBalance = () => { void refreshBalance(false); };
-watch([publicWeb, currentUser, () => !!newApiAccountUser.value], () => {
+watch([publicWeb, currentUser, () => newApiAccountUser.value?.id], () => {
   controller?.abort();
   balanceText.value = "";
   balanceError.value = "";
@@ -171,11 +158,6 @@ onBeforeUnmount(() => {
     &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
   }
 
-  .updateBadge {
-    flex-shrink: 0;
-
-    .updateButton { min-height: 32px; margin: 0; padding-inline: 8px; }
-  }
 
   &.collapsed {
     flex-direction: column;
@@ -187,8 +169,6 @@ onBeforeUnmount(() => {
       padding: 0;
       .accountInfo, .moreLabel { display: none; }
     }
-    .updateLabel { display: none; }
-    .updateBadge .updateButton { width: 42px; min-height: 36px; padding: 0; :deep(.el-icon + span) { margin-left: 0; } }
   }
 
   @media (max-width: 900px) {
@@ -201,8 +181,6 @@ onBeforeUnmount(() => {
       padding: 0;
       .accountInfo, .moreLabel { display: none; }
     }
-    .updateLabel { display: none; }
-    .updateBadge .updateButton { width: 42px; min-height: 36px; padding: 0; :deep(.el-icon + span) { margin-left: 0; } }
   }
 }
 </style>
@@ -224,7 +202,6 @@ onBeforeUnmount(() => {
     font-size: 14px;
 
     > .el-icon { margin-right: 0; }
-    &.connected { color: var(--el-color-success); }
   }
 }
 </style>

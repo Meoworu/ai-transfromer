@@ -44,6 +44,9 @@ onScopeDispose(subscribeNodeModels(type => {
   if (type === props.modelType) catalogNotice.value = readNodeModelsNotice(props.modelType);
 }));
 
+function focus() { selectRef.value?.focus(); }
+defineExpose({ focus });
+
 function handleLogin() {
   selectRef.value?.blur();
   emit("login");

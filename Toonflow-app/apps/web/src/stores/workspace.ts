@@ -15,7 +15,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   const projectLoading = ref(false);
   const projectLoadingDrawn = ref(false);
   const projectLoadingVisible = ref(false);
-  const pendingAgentMessage = ref<{ directory: string; prompt: string; attachments?: AgentAttachment[]; model: string; reasoningEffort: string } | null>(null);
+  const pendingAgentMessage = ref<{ directory: string; prompt: string; attachments?: AgentAttachment[]; model: string } | null>(null);
   // 白模预演打开过的场景文件夹，与普通项目列表分开；最近打开的排在最前。
   const sceneList = ref<Project[]>([]);
 

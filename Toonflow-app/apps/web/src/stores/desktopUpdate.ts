@@ -10,6 +10,8 @@ export const desktopUpdateSource = computed(() => settings.value.desktopUpdateSo
   : settings.value.desktopUpdateSource === "github" ? "github" : "official");
 export const desktopUpdateKey = computed(() => desktopUpdateSource.value === "custom" ? `custom:${desktopUpdateCustomUrl.value}` : desktopUpdateSource.value);
 export const desktopUpdateSnapshot = shallowRef<updateSnapshot | null>(null);
+export const updateReadyVisible = ref(false);
+export const installFailureVisible = ref(false);
 export const desktopUpdateAction = ref<"read" | "check" | "download" | "apply" | null>(null);
 export const desktopUpdateChecking = computed(() => desktopUpdateAction.value === "check");
 export const desktopUpdateError = ref("");

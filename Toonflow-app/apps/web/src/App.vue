@@ -9,6 +9,14 @@
       <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
       <ffmpegRequired v-if="currentUser?.role !== 'user'" />
       <desktopQuit v-if="actualPlatform.isDesktop" />
+      <el-dialog v-model="updateReadyVisible" title="更新已就绪" width="min(480px, 92vw)" alignCenter appendToBody :closeOnClickModal="false">
+        <p>新版本已下载。请先保存当前工作，再重启并更新。</p>
+        <el-alert v-if="desktopUpdateError" :title="desktopUpdateError" type="error" :closable="false" />
+        <template #footer>
+          <el-button :disabled="desktopUpdateAction === 'apply'" @click="updateReadyVisible = false">稍后</el-button>
+          <el-button type="primary" :loading="desktopUpdateAction === 'apply'" @click="applyReadyUpdate">重启并更新</el-button>
+        </template>
+      </el-dialog>
       <updateBox
         v-if="updateBoxBuild && !installFailure"
         v-model="updateBoxVisible"
@@ -57,7 +65,7 @@ import { chatLocale } from "@/lib/i18n";
 import { registerAppearance } from "@/lib/appearance";
 import { actualPlatform, isMobile } from "@/lib/platform";
 import { saveSettings, settings, uiSettings } from "@/stores/settings";
-import { desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/desktopUpdate";
+import { updateReadyVisible, installFailureVisible, desktopUpdateAction, desktopUpdateError, runDesktopUpdate, desktopUpdateSnapshot, stopDesktopUpdateObservation } from "@/stores/desktopUpdate";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
 import loadingPage from "@/components/loadingPage.vue";
@@ -79,10 +87,17 @@ const elementLocale = computed(() => elementLocales[locale.value]);
 // ACT: TDesign 自带语言包声明为 readonly，而 ConfigProvider 的只读使用接口声明为可写。
 const tdesignLocale = computed(() => ({ ...tdesignLocales[locale.value], chat: chatLocale.value }) as unknown as GlobalConfigProvider);
 
+watch(() => actualPlatform.isLocalDesktop && desktopUpdateSnapshot.value?.channel !== "dev"
+  && desktopUpdateSnapshot.value?.updateReady && !desktopUpdateSnapshot.value?.installFailure,
+  ready => { updateReadyVisible.value = !!ready; }, { immediate: true });
+async function applyReadyUpdate() {
+  if (!actualPlatform.isLocalDesktop || !desktopUpdateSnapshot.value?.updateReady || desktopUpdateAction.value) return;
+  try { await runDesktopUpdate("apply"); }
+  catch { /* 更新状态提供可重试的错误提示。 */ }
+}
 const updateBoxVisible = ref(false);
 const updateBoxBuild = shallowRef<{ version: string; hash: string }>();
 const shownUpdateBuilds = new Set<string>();
-const installFailureVisible = ref(false);
 const installFailure = shallowRef<updateSnapshot["installFailure"]>();
 const shownInstallAttempts = new Set<string>();
 

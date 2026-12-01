@@ -7,6 +7,7 @@
       <div>
         <strong>{{ account.name }}</strong>
         <p>{{ account.email }}</p>
+        <p>剩余积分 {{ newApiQuotaText }}</p>
         <el-tag size="small" :type="account.toonflowKeyStatus === 'active' ? 'success' : account.toonflowKeyStatus === 'disabled' ? 'danger' : account.toonflowKeyStatus === 'missing' ? 'info' : 'warning'">
           Loomora 专属 API Key：{{ account.toonflowKeyStatus === 'active' ? '已就绪' : account.toonflowKeyStatus === 'disabled' ? '已停用' : account.toonflowKeyStatus === 'missing' ? '未开通或已删除' : '开通中' }}
         </el-tag>
@@ -59,11 +60,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import logoUrl from "@toonflow/assets/loomora.svg";
 import http from "@/lib/http";
-import { isCurrentNewApiAccountRequest, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
+import { getNewApiAuthVersion, newApiQuotaText, refreshNewApiSession, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
 import type { NewApiAccountConfig, NewApiLoginResult, NewApiUser } from "@toonflow/server/channel";
 import { isRemoteConnection } from "@/lib/platform";
 
@@ -92,11 +93,8 @@ const registerReady = computed(() => validEmail(registerForm.email) && registerF
 function validEmail(email: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); }
 
 async function refreshAccount() {
-  const generation = nextNewApiAccountRequestGeneration();
   try {
-    const user = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
-    if (!isCurrentNewApiAccountRequest(generation)) return;
-    account.value = user;
+    await refreshNewApiSession();
     if (account.value) emit("loggedIn");
   }
   catch (error) { configError.value = error instanceof Error ? error.message : "读取 New API 账号失败"; }
@@ -171,6 +169,7 @@ async function logout() {
   submitting.value = true;
   try {
     await http({ method: "POST", url: "/api/account/logout" });
+    nextNewApiAccountRequestGeneration();
     account.value = null;
     loginForm.password = "";
     ElMessage.success("已退出登录");
@@ -178,6 +177,7 @@ async function logout() {
     try {
       const current = await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" });
       if (!current) {
+        nextNewApiAccountRequestGeneration();
         account.value = null;
         loginForm.password = "";
         ElMessage.warning("已退出 Loomora Studio，New API 会话撤销失败");
@@ -189,17 +189,23 @@ async function logout() {
   finally { submitting.value = false; }
 }
 async function retryKey() {
-  if (submitting.value) return;
+  if (submitting.value || !account.value) return;
+  const userId = account.value.id;
+  const authVersion = getNewApiAuthVersion();
+  const isCurrent = () => authVersion === getNewApiAuthVersion() && account.value?.id === userId;
   submitting.value = true;
   try {
     const result = await http<{ toonflowKeyStatus: NonNullable<NewApiUser["toonflowKeyStatus"]> }>({
       method: "POST", url: "/api/account/retryKey",
     });
+    if (!isCurrent()) return;
     if (account.value) account.value.toonflowKeyStatus = result.toonflowKeyStatus;
     if (result.toonflowKeyStatus === "active") ElMessage.success("专属 API Key 已就绪");
     else ElMessage.warning("专属 API Key 状态暂未就绪，请重试");
   } catch (error) {
+    if (!isCurrent()) return;
     if ((error as { status?: number }).status === 401) {
+      nextNewApiAccountRequestGeneration();
       account.value = null;
       loginForm.password = "";
       ElMessage.warning("New API 登录已过期，请重新登录");
@@ -207,7 +213,10 @@ async function retryKey() {
   }
   finally { submitting.value = false; }
 }
-onMounted(() => { if (!isRemoteConnection) { void loadConfig(); void refreshAccount(); } });
+onMounted(() => { if (!isRemoteConnection) void loadConfig(); });
+watch(() => props.visible, visible => {
+  if (visible && !isRemoteConnection) void refreshAccount();
+}, { immediate: true });
 onBeforeUnmount(() => { if (cooldownTimer) clearInterval(cooldownTimer); });
 </script>
 

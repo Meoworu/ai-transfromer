@@ -410,14 +410,14 @@ async function readAccountSession(req: Request) {
   try {
     result = await request("/api/user/self", { session });
   } catch (error) {
-    if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user };
+    if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user, quotaAvailable: false };
     throw error;
   }
   if (!isActive()) return null;
   if (result.status === 401 && session.accessToken === currentAccess) {
     try { await refreshAccessToken(session); }
     catch (error) {
-      if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user };
+      if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user, quotaAvailable: false };
       if ((error as { status?: number }).status !== 401) throw error;
       if (sessions.get(sessionId) === session) sessions.delete(sessionId);
       return null;
@@ -427,7 +427,7 @@ async function readAccountSession(req: Request) {
   if (result.status === 401 && session.accessToken !== currentAccess) {
     try { result = await request("/api/user/self", { session }); }
     catch (error) {
-      if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user };
+      if ((error as { status?: number }).status === 429 && isActive()) return { ...session.user, quotaAvailable: false };
       throw error;
     }
   }

@@ -1,237 +1,63 @@
 <template>
-  <div class="modelPopover">
-    <el-popover
-      v-model:visible="visible"
-      trigger="click"
-      placement="top-start"
-      :width="340"
-      :offset="10"
-      :showArrow="false"
-      popperClass="agentModelPopover"
-      :popperStyle="{ padding: '20px', maxWidth: 'calc(100vw - 24px)' }">
-      <template #reference>
-        <el-button class="modelButton" text :disabled="disabled" aria-label="模型与思考强度设置">
-          <modelLabel class="modelName" :label="selectedFlatModel?.displayLabel ?? '选择模型'" />
-          <template v-if="reasoningLevels.length">
-            ·
-            <span class="reasoningLabel">{{ reasoningLabel }}</span>
-          </template>
-          <component :is="visible ? IconChevronUp : IconChevronDown" :size="14" aria-hidden="true" />
-        </el-button>
-      </template>
-      <el-form class="modelOptions" labelPosition="top">
-        <el-form-item label="模型">
-          <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" :noDataText="newApiModelNotice ? `New API 模型暂不可用：${newApiModelNotice}` : '当前没有可用模型'" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
-            <template #label="{ label }"><modelLabel :label="label" /></template>
-            <template v-if="flatModels.length && showLoginGuide" #header>
-              <modelLoginGuide @login="visible = false" />
-            </template>
-            <template v-if="!flatModels.length && showLoginGuide" #empty>
-              <modelLoginGuide @login="visible = false" />
-            </template>
-            <el-option v-for="model in flatModels" :key="model.value" :label="model.displayLabel" :value="model.value">
-              <div class="modelOption">
-                <modelLabel class="modelOptionLabel" :label="model.displayLabel" />
-              </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="newApiModelNotice">
-          <el-alert type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${newApiModelNotice}`" description="可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
-        </el-form-item>
-        <el-form-item v-if="reasoningLevels.length" label="思考强度">
-          <div class="reasoningSettings">
-            <div class="reasoningGrid" role="radiogroup" aria-label="思考强度" :aria-describedby="`${reasoningId}Hint`" :style="{ gridTemplateColumns: `repeat(${reasoningColumns}, minmax(0, 1fr))` }">
-              <label v-for="option in reasoningOptions" :key="option.value" class="reasoningOption">
-                <input v-model="reasoningEffort" type="radio" :name="reasoningId" :value="option.value" :disabled="disabled" />
-                <span class="reasoningOptionLabel">{{ option.label }}</span>
-              </label>
-            </div>
-            <div :id="`${reasoningId}Hint`" class="reasoningHint">默认由模型决定</div>
-          </div>
-        </el-form-item>
-      </el-form>
-    </el-popover>
-  </div>
+  <el-select
+    ref="selectRef"
+    class="modelPopover"
+    :modelValue="selectedModelChoice ? selectedModel : ''"
+    filterable
+    :disabled="disabled || !active"
+    placeholder="选择模型"
+    aria-label="选择模型"
+    noDataText="当前没有可用模型"
+    @update:modelValue="selectedModel = $event"
+    @visibleChange="onVisibleChange">
+    <template #label="{ label }"><modelLabel :label="label" /></template>
+    <template v-if="showLoginGuide || newApiModelNotice" #[noticeSlot]>
+      <el-alert v-if="newApiModelNotice" type="warning" :closable="false" showIcon :title="`New API 模型暂不可用：${newApiModelNotice}`" description="可在“设置 → 账号”中检查 New API 登录与专属 API Key。" />
+      <modelLoginGuide v-if="showLoginGuide" @login="selectRef?.blur()" />
+    </template>
+    <el-option v-for="model in flatModels" :key="model.value" :value="model.value" :label="model.displayLabel">
+      <modelLabel :label="model.displayLabel" />
+    </el-option>
+  </el-select>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, useId, watch } from "vue";
-import { IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
+import { computed, inject, ref, watch } from "vue";
+import type { ElSelect } from "element-plus";
 import { filterNodeLanguageModels, formatFlatNodeModels, useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
-import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
 import { modelChoices, multiTenantEnabled, newApiAccountUser, newApiModelNotice, refreshModelChoices } from "@/stores/settings";
 import modelLoginGuide from "./modelLoginGuide.vue";
 
 const selectedModel = defineModel<string>({ default: "" });
-const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const props = withDefaults(defineProps<{ active?: boolean; disabled?: boolean; requireVision?: boolean; requireTools?: boolean }>(), {
   active: true,
   disabled: false,
   requireVision: false,
   requireTools: true,
 });
-const visible = ref(false);
+const selectRef = ref<InstanceType<typeof ElSelect>>();
 const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
 const showLoginGuide = computed(() => !multiTenantEnabled.value && !newApiAccountUser.value && Boolean(openSettingsPanel));
-const reasoningId = useId();
-const reasoningLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const filteredChoices = computed(() => filterNodeLanguageModels(modelChoices.value, { vision: props.requireVision, tools: props.requireTools }));
 const flatModels = computed(() => formatFlatNodeModels(filteredChoices.value));
+const noticeSlot = computed(() => flatModels.value.length ? "header" : "empty");
 const selectedModelChoice = useNodeModelSelection(filteredChoices, selectedModel);
-const selectedFlatModel = computed(() => selectedModelChoice.value ? flatModels.value.find(item => item.value === selectedModelChoice.value!.value) : undefined);
-const reasoningLevels = computed(() => selectedModelChoice.value?.reasoningLevels ?? []);
-const reasoningOptions = computed(() => [{ label: "默认", value: "" }, ...reasoningLevels.value.map(value => ({ label: reasoningLabels[value], value }))]);
-const reasoningColumns = computed(() => Math.min(4, reasoningOptions.value.length > 4 ? Math.ceil(reasoningOptions.value.length / 2) : reasoningOptions.value.length));
-const reasoningLabel = computed(() => reasoningOptions.value.find(item => item.value === reasoningEffort.value)?.label ?? "默认");
+
+function onVisibleChange(visible: boolean) {
+  if (visible) void refreshModelChoices().catch(() => {});
+}
 
 watch(filteredChoices, items => {
   if (!selectedModel.value) selectedModel.value = items[0]?.value ?? "";
 }, { immediate: true });
-watch([() => selectedModelChoice.value?.reasoningLevels, reasoningEffort], ([levels, effort]) => {
-  if (levels && effort && !levels.includes(effort as ThinkingLevel)) reasoningEffort.value = "";
-}, { immediate: true, flush: "post" });
-watch(() => !props.active || props.disabled, close => { if (close) visible.value = false; });
-watch(visible, value => { if (value) void refreshModelChoices().catch(() => {}); });
+watch(() => !props.active || props.disabled, close => { if (close) selectRef.value?.blur(); });
 </script>
 
-<style lang="scss">
+<style scoped>
 .modelPopover {
-  display: inline-flex;
-  min-width: 0;
+  width: 220px;
   max-width: 100%;
-
-  .modelButton {
-    max-width: 100%;
-    min-width: 0;
-    height: 28px;
-    padding: 0 8px;
-    color: var(--el-text-color-regular);
-
-    > span {
-      display: flex;
-      gap: 6px;
-      min-width: 0;
-    }
-    svg {
-      flex-shrink: 0;
-    }
-
-    .reasoningLabel {
-      flex-shrink: 0;
-      color: var(--el-text-color-secondary);
-      font-size: 12px;
-    }
-
-    .modelName {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: left;
-    }
-  }
-}
-
-.agentModelPopover {
-  .modelOptions {
-    .el-alert {
-      min-width: 0;
-      width: 100%;
-
-      .el-alert__content {
-        min-width: 0;
-        overflow-wrap: anywhere;
-        white-space: normal;
-      }
-    }
-    .el-form-item {
-      margin-bottom: 20px;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-      .el-form-item__label {
-        margin-bottom: 8px;
-        font-weight: 500;
-        color: var(--el-text-color-primary);
-      }
-      .el-select {
-        width: 100%;
-
-        .modelOption {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          min-width: 0;
-
-          .modelOptionLabel {
-            flex: 1;
-          }
-        }
-      }
-      .reasoningSettings {
-        width: 100%;
-
-        .reasoningGrid {
-          display: grid;
-          gap: 6px;
-
-          .reasoningOption {
-            position: relative;
-            min-width: 0;
-
-            input {
-              position: absolute;
-              width: 1px;
-              height: 1px;
-              overflow: hidden;
-              clip-path: inset(50%);
-
-              &:checked + .reasoningOptionLabel {
-                border-color: var(--el-color-primary-light-5);
-                background: var(--el-color-primary-light-9);
-                color: var(--el-color-primary);
-                font-weight: 600;
-              }
-              &:focus-visible + .reasoningOptionLabel {
-                outline: 2px solid var(--el-color-primary);
-                outline-offset: 2px;
-              }
-              &:disabled + .reasoningOptionLabel {
-                opacity: .5;
-                cursor: not-allowed;
-              }
-            }
-            .reasoningOptionLabel {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-height: 32px;
-              padding: 4px 8px;
-              border: 1px solid var(--el-border-color-lighter);
-              border-radius: var(--el-border-radius-base);
-              background: var(--el-fill-color-light);
-              color: var(--el-text-color-regular);
-              font-size: 12px;
-              line-height: 20px;
-              cursor: pointer;
-              transition: background-color .15s, border-color .15s, color .15s;
-            }
-            &:hover input:not(:disabled) + .reasoningOptionLabel {
-              border-color: var(--el-color-primary-light-5);
-              color: var(--el-color-primary);
-            }
-          }
-        }
-        .reasoningHint {
-          margin-top: 8px;
-          color: var(--el-text-color-secondary);
-          font-size: 12px;
-          line-height: 18px;
-        }
-      }
-    }
-  }
+  min-width: 0;
 }
 </style>

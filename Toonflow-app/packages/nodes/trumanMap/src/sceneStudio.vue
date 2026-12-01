@@ -304,7 +304,7 @@
         </div>
         <div class="promptToolbar">
           <div class="promptSettings">
-            <agentModelPicker ref="modelPicker" v-model="modelKey" v-model:thinking="thinkingLevel" :models="aiModels ?? []" :requireVision="promptImages.length > 0" :loading="modelsLoading" :disabled="locked || voiceActive || !!aiController" @open="!aiModels?.length && !modelsLoading && emit('loadModels')" />
+            <agentModelPicker ref="modelPicker" v-model="modelKey" :models="aiModels ?? []" :requireVision="promptImages.length > 0" :loading="modelsLoading" :disabled="locked || voiceActive || !!aiController" @open="!aiModels?.length && !modelsLoading && emit('loadModels')" />
           </div>
           <div class="promptActions">
           <button type="button" :disabled="locked || imagesReading || !!aiController || promptImages.length >= 4 && promptDocuments.length >= 10" aria-label="添加附件" :title="aiController ? '生成期间仅支持发送文字' : '添加图片或文本文档，也可直接粘贴、拖进来；图片最多 4 张（单张 10 MB），文档最多 10 个（单个 400 KB）'" @click="imagePicker?.click()"><icon-paperclip :size="17" /></button>
@@ -391,7 +391,6 @@ import { terrainSurfaceOptions } from "./terrainSurfaces";
 type PerformanceConversation = { objectId?: string; trackId?: string; clipId?: string };
 type SceneHistory = { document: SceneDocument; timeChanged: boolean; lifeTimeChanged: boolean };
 type PromptImage = CreationImage & { id: string; bytes: number };
-type AiModel = NodeAiModel & { reasoningLevels?: ThinkingLevel[] };
 type ObjectNumericField = "x" | "y" | "z" | "height";
 type TerrainBrushOption = { id: TerrainBrush; name: string; profile?: string; icon?: typeof IconMountain };
 type AiCreationInput = { prompt: string; /** 用户自己这句话（不含界面追加的说明），Agent按它分流。 */ userPrompt?: string; images?: CreationImage[]; modelKey: string; thinkingLevel?: ThinkingLevel; document: SceneDocument; assets: SceneAsset[]; terrainObstacles?: { min: Vector3Value; max: Vector3Value }[]; selectedId?: string; lifeGroupId?: string; performanceClipId?: string; performanceOnly?: boolean; anchor?: SceneAnchor; history?: { role: "user" | "assistant"; content: string; images?: CreationImage[] }[]; historySummary?: string; /** 本轮附的文本文档（剧本、说明、表格）。 */ documents?: { name: string; text: string }[]; /** 用户用 /skill:名字 点名的技能。 */ skill?: string; /** 生成途中的引导：Agent 每做完一步世界工具取一次。 */ takeSteering?: () => AgentSteering[]; signal: AbortSignal; onStatus: (message: string) => void; onProgress: (event: CreationProgress) => void; onPreviewDocument: (document: SceneDocument | null) => void };
@@ -401,7 +400,7 @@ const props = defineProps<{
   prepareAsset: (asset: SceneAsset, signal: AbortSignal) => Promise<SceneAsset>;
   importModel: (file: File, signal: AbortSignal) => Promise<SceneAsset>;
   saving?: boolean; statusMessage?: string; error?: string;
-  aiModels?: AiModel[]; modelsLoading?: boolean;
+  aiModels?: NodeAiModel[]; modelsLoading?: boolean;
   canSnapshotRuntime?: () => boolean;
   /**
    * 画布里才有：导出包建成画布节点（每镜一行：分镜图、四视图、白模视频；左边一列微缩图、分镜总览、分镜脚本、预演小样），返回建了几个节点。
@@ -916,10 +915,8 @@ const performanceContextLabel = computed(() => {
 });
 const performancePlanningId = ref("");
 const modelKey = ref("");
-const thinkingLevel = ref<ThinkingLevel | "">("");
 const thinkingLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const selectedAiModel = computed(() => props.aiModels?.find(model => JSON.stringify([model.providerId, model.modelId]) === modelKey.value));
-const reasoningLevels = computed(() => selectedAiModel.value?.reasoningLevels?.filter(level => Object.hasOwn(thinkingLabels, level)) ?? []);
 const voiceSupported = isBrowserAsrSupported();
 const voiceState = ref<BrowserAsrState>("idle");
 const voiceActive = computed(() => voiceState.value !== "idle");
@@ -3156,7 +3153,7 @@ async function activateLifeWorld() {
   prompt.value = prompt.value.trim() ? instruction + "\n补充要求：" + prompt.value.trim() : instruction;
   await nextTick();
   if (!selectedAiModel.value) {
-    notice.value = "请在下方选择模型和思考强度，然后发送。";
+    notice.value = "请在下方选择模型，然后发送。";
     modelPicker.value?.open();
     return;
   }
@@ -4164,7 +4161,7 @@ function stopAi() {
   viewport?.sync({ ...viewportDocument(), view: viewport.getView() });
 }
 /** queued：排队消息轮到时直接发它的文字，不动输入框里正在写的草稿。 */
-async function runAi(queued?: { text: string }) {
+async function runAi(queued?: { text: string }, thinkingLevel?: ThinkingLevel) {
   if (performanceDraft.value) { notice.value = "请先完成或取消正在绘制的路线。"; return; }
   if (aiController.value || locked.value || compacting.value || voiceActive.value || imagesReading.value || !props.generateAi || (queued ? !queued.text.trim() : !prompt.value.trim() && !promptImages.value.length && !promptDocuments.value.length) || !selectedAiModel.value) return;
 
@@ -4269,7 +4266,7 @@ async function runAi(queued?: { text: string }) {
       }
     }
     const context = sessionHistory(session, turnId);
-    const result = await props.generateAi({ prompt: modelInstruction, userPrompt: said, images, documents: documents.map(({ name, text }) => ({ name, text })), skill: skill?.name, takeSteering: () => aiController.value === generationController ? takeSteering() : [], modelKey: modelKey.value, thinkingLevel: thinkingLevel.value || undefined, document: clone(baseDocument), assets: availableAssets.value, terrainObstacles: viewport?.getPerformanceTerrainObstacles(), selectedId: performanceOnly ? planningObjectId : anchor?.kind === "object" ? anchor.objectId : undefined, performanceOnly, lifeGroupId: planningTrackId, performanceClipId: planningClipId, anchor, history: context.turns, historySummary: context.summary, signal: generationController.signal,
+    const result = await props.generateAi({ prompt: modelInstruction, userPrompt: said, images, documents: documents.map(({ name, text }) => ({ name, text })), skill: skill?.name, takeSteering: () => aiController.value === generationController ? takeSteering() : [], modelKey: modelKey.value, thinkingLevel, document: clone(baseDocument), assets: availableAssets.value, terrainObstacles: viewport?.getPerformanceTerrainObstacles(), selectedId: performanceOnly ? planningObjectId : anchor?.kind === "object" ? anchor.objectId : undefined, performanceOnly, lifeGroupId: planningTrackId, performanceClipId: planningClipId, anchor, history: context.turns, historySummary: context.summary, signal: generationController.signal,
       onStatus: text => { if (!disposed && aiController.value === generationController && !generationController.signal.aborted) receiveAiProgress({ type: "status", message: text }); },
       onProgress: event => { if (!disposed && aiController.value === generationController && (!generationController.signal.aborted || event.type === "status" && event.warning)) receiveAiProgress(event); },
       onPreviewDocument: value => { if (aiController.value === generationController) previewAiDocument(value); },
@@ -5134,9 +5131,7 @@ watch([terrainBrush, terrainPainting, terrainRadius, terrainStrength, terrainFlo
 watch([sceneBrushSettings, sceneBrushPainting, sceneBrushSelecting], syncEditing);
 watch(terrainMinRadius, min => { terrainRadius.value = Math.max(min, terrainRadius.value); });
 watch(navigationEnabled, enabled => viewport?.setNavigationEnabled(enabled));
-watch(modelKey, () => { thinkingLevel.value = ""; });
 watch(worldSize, value => { worldSizeInput.value = String(value); });
-watch(reasoningLevels, levels => { if (thinkingLevel.value && !levels.includes(thinkingLevel.value)) thinkingLevel.value = ""; });
 // 手柄在拖动中被收起（锁定、换面板、取消选中）：元素一卸载就收不到松手事件，这里把拖动收干净，不留半截草稿和悬着的角标。
 watch(showObjectHandles, shown => { if (!shown) abortObjectHandleDrag(); });
 watch(locked, disabled => { if (disabled) finishVoiceInput(); });
@@ -5264,7 +5259,7 @@ function hostFindGroup(name: string) {
   if (list.length === 1) return list[0]!;
   throw new Error(groups.length ? `没有分组“${name}”，现有：${groups.map(group => group.name).join("、")}` : "场景里还没有分组");
 }
-function hostModelKey(model: AiModel) { return JSON.stringify([model.providerId, model.modelId]); }
+function hostModelKey(model: NodeAiModel) { return JSON.stringify([model.providerId, model.modelId]); }
 async function hostEnsureModels() {
   if (!props.aiModels?.length && !props.modelsLoading) emit("loadModels");
   for (let tries = 0; tries < 150 && (props.modelsLoading || !props.aiModels?.length); tries++) {
@@ -5273,7 +5268,7 @@ async function hostEnsureModels() {
   }
   return props.aiModels ?? [];
 }
-function hostFindModel(name: string, models: AiModel[]) {
+function hostFindModel(name: string, models: NodeAiModel[]) {
   const query = name.trim().toLocaleLowerCase();
   // 宿主模型选择器的值（[供应商, 模型]）精确匹配，避免不同供应商同名模型选错。
   const found = models.find(model => hostModelKey(model) === name.trim()) ?? models.find(model => model.modelId.toLocaleLowerCase() === query || model.label.toLocaleLowerCase() === query)
@@ -5695,7 +5690,6 @@ async function hostAgentChat(args: StudioEventInput<"editorAgentChat">): Promise
   const levels = model.reasoningLevels?.filter(level => Object.hasOwn(thinkingLabels, level)) ?? [];
   if (args.thinking && !levels.includes(args.thinking)) throw new Error(`${model.label}${levels.length ? `的思考强度只能选：${levels.join("、")}` : "不支持调思考强度，去掉thinking"}`);
   if (modelKey.value !== hostModelKey(model)) { modelKey.value = hostModelKey(model); await nextTick(); }
-  if (args.thinking) thinkingLevel.value = args.thinking;
   finishVoiceInput();
   if (args.newSession) newSession();
   // 默认按场景对话（能搭景改物体）；演绎面板开着时界面上会变成只改演绎的对话，这里先收起。
@@ -5718,7 +5712,7 @@ async function hostAgentChat(args: StudioEventInput<"editorAgentChat">): Promise
   const session = activeSession.value;
   const count = session.messages.length;
   const adoptions = aiAdoptions;
-  await runAi();
+  await runAi(undefined, args.thinking);
   const reply = session.messages.length > count ? session.messages.findLast(message => message.role === "assistant") : undefined;
   if (!reply || reply.error) {
     // 界面失败时会把这句话放回输入框等用户重发；外部调用的不留在用户的输入框里。

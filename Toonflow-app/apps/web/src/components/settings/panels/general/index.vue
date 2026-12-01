@@ -1,6 +1,16 @@
 <template>
   <div class="general">
     <ui />
+    <section v-if="actualPlatform.isLocalDesktop" class="settingSection" aria-labelledby="desktopUpdateTitle">
+      <div class="settingHeader">
+        <div class="settingInfo">
+          <h3 id="desktopUpdateTitle">客户端更新</h3>
+          <p v-if="desktopUpdateSnapshot?.latestVersion" class="description">{{ desktopUpdateSnapshot.latestVersion }}</p>
+        </div>
+        <el-button :loading="!!desktopUpdateAction" @click="handleDesktopUpdate">{{ desktopUpdateLabel }}</el-button>
+      </div>
+      <el-alert v-if="desktopUpdateError" :title="desktopUpdateError" type="error" :closable="false" />
+    </section>
     <section v-if="!publicWeb" class="settingSection" aria-labelledby="extensionAssociationsTitle">
       <div class="settingHeader">
         <div class="settingInfo">
@@ -112,16 +122,47 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { defaultUiSettings, generalSettings, uiSettings, updateGeneralSettings, updateUiSettings } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { getNotificationPermission, requestNotificationPermission } from "@/lib/notification";
 import { actualPlatform } from "@/lib/platform";
+import { translate } from "@toonflow/i18n/vue";
+import { desktopUpdateAction, desktopUpdateError, desktopUpdateSnapshot, installFailureVisible, runDesktopUpdate, updateReadyVisible } from "@/stores/desktopUpdate";
 import ui from "./ui.vue";
 import canvasShortcuts from "./canvasShortcuts.vue";
 import nodeMenuSettings from "./nodeMenuSettings.vue";
 import extensionAssociationsDialog from "./extensionAssociationsDialog.vue";
+
+const desktopUpdateLabel = computed(() => {
+  if (desktopUpdateSnapshot.value?.installFailure) return translate("查看更新失败详情");
+  if (desktopUpdateSnapshot.value?.updating) return translate("重新读取状态");
+  if (desktopUpdateSnapshot.value?.updateReady) return translate("重启并更新");
+  if (desktopUpdateSnapshot.value?.canUpdate && desktopUpdateSnapshot.value?.updateAvailable) return translate("下载更新");
+  return translate("检查更新");
+});
+
+async function handleDesktopUpdate() {
+  if (desktopUpdateAction.value || !actualPlatform.isLocalDesktop) return;
+  const snapshot = desktopUpdateSnapshot.value;
+  if (snapshot?.installFailure) {
+    installFailureVisible.value = true;
+    return;
+  }
+  if (snapshot?.updateReady && !snapshot.updating && !snapshot.installFailure) {
+    updateReadyVisible.value = true;
+    return;
+  }
+  try {
+    if (snapshot?.updating) {
+      await runDesktopUpdate("read");
+      return;
+    }
+    const result = await runDesktopUpdate(snapshot?.canUpdate && snapshot.updateAvailable ? "download" : "check");
+    if (!result.updateAvailable && !result.error && !result.installFailure) ElMessage.success("当前已是最新版本");
+  } catch { /* 共享更新状态显示错误，用户可再次操作。 */ }
+}
 
 const associationsVisible = ref(false);
 const notificationPermission = ref(getNotificationPermission());
@@ -139,7 +180,10 @@ async function authorizeNotifications() {
   finally { requestingPermission.value = false; }
 }
 
-onMounted(() => window.addEventListener("focus", refreshNotificationPermission));
+onMounted(() => {
+  window.addEventListener("focus", refreshNotificationPermission);
+  if (actualPlatform.isLocalDesktop) void runDesktopUpdate("read").catch(() => {});
+});
 onBeforeUnmount(() => window.removeEventListener("focus", refreshNotificationPermission));
 </script>
 

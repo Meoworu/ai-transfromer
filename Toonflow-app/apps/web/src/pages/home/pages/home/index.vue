@@ -22,7 +22,7 @@
                 <workspacePicker ref="promptWorkspacePicker" v-model="workspaceDirectory" :disabled="disabled" />
               </div>
               <div class="sendActions">
-                <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" class="modelSelect" :disabled="disabled" :requireVision="promptAttachments.some(item => item.mimeType.startsWith('image/'))" />
+                <modelPopover v-model="selectedModel" class="modelSelect" :disabled="disabled" :requireVision="promptAttachments.some(item => item.mimeType.startsWith('image/'))" />
                 <el-button class="sendButton" type="primary" :circle="!!workspaceDirectory" :icon="workspaceDirectory ? IconArrowUp : IconFolder" :loading="loading" :disabled="disabled" :aria-label="workspaceDirectory ? '发送' : '选择工作目录'" @click="workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
                   <template v-if="!workspaceDirectory" #default>选择工作目录</template>
                 </el-button>
@@ -79,7 +79,7 @@ import exploreDetail from "../explore/exploreDetail.vue";
 const props = defineProps<{ disabled: boolean; loading: boolean }>();
 const emit = defineEmits<{
   // 新建项目卡片不传请求，由外壳选择文件夹新建或打开。
-  create: [request?: { directory: string; prompt: string; attachments: AgentAttachment[]; model: string; reasoningEffort: string }];
+  create: [request?: { directory: string; prompt: string; attachments: AgentAttachment[]; model: string }];
   open: [project: Project];
   showSection: [section: string];
 }>();
@@ -91,7 +91,6 @@ const selectedProjectId = ref("");
 const promptWorkspacePicker = ref<InstanceType<typeof workspacePicker>>();
 const workspaceDirectory = ref(workspaceStore.project?.directory ?? "");
 const selectedModel = ref("");
-const reasoningEffort = ref("");
 const prompt = ref("");
 const promptInput = ref<InputInstance>();
 const promptAttachments = ref<AgentAttachment[]>([]);
@@ -175,7 +174,7 @@ async function loadExploreProjects() {
 }
 
 function submit() {
-  emit("create", { directory: workspaceDirectory.value, prompt: prompt.value, attachments: [...promptAttachments.value], model: selectedModel.value, reasoningEffort: reasoningEffort.value });
+  emit("create", { directory: workspaceDirectory.value, prompt: prompt.value, attachments: [...promptAttachments.value], model: selectedModel.value });
 }
 
 function pasteAttachments(event: ClipboardEvent) {
@@ -426,7 +425,7 @@ async function restoreAttachment(index: number) {
               min-width: 0;
               max-width: 280px;
 
-              :deep(.modelButton) {
+              :deep(.el-select__wrapper) {
                 height: 36px;
                 border-radius: calc(var(--ui-radius) * 2);
               }

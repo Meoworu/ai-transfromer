@@ -1,4 +1,5 @@
 import axios from "axios";
+import { translate } from "@toonflow/i18n/vue";
 import { normalizeLocale } from "@toonflow/i18n";
 import { computed, nextTick, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
@@ -17,7 +18,41 @@ import "element-plus/es/components/message/style/css";
 export const settings = ref<Record<string, unknown>>({});
 export const newApiAccountUser = ref<NewApiUser | null>(null);
 let newApiAccountRequestGeneration = 0;
-export function nextNewApiAccountRequestGeneration() { return ++newApiAccountRequestGeneration; }
+let newApiAuthVersion = 0;
+export function getNewApiAuthVersion() { return newApiAuthVersion; }
+const quotaState = ref<"idle" | "loading" | "error">("idle");
+let sessionRead: Promise<void> | undefined;
+export const newApiQuotaText = computed(() => {
+  if (quotaState.value === "loading") return translate("加载中…");
+  const quota = newApiAccountUser.value?.quota;
+  if (quotaState.value === "error" || newApiAccountUser.value?.quotaAvailable === false || typeof quota !== "number" || !Number.isFinite(quota)) return translate("暂不可用");
+  return String(Math.max(0, quota));
+});
+
+export function nextNewApiAccountRequestGeneration() {
+  newApiAuthVersion++;
+  sessionRead = undefined;
+  quotaState.value = "idle";
+  return ++newApiAccountRequestGeneration;
+}
+export function refreshNewApiSession() {
+  if (sessionRead) return sessionRead;
+  const generation = ++newApiAccountRequestGeneration;
+  quotaState.value = "loading";
+  sessionRead = http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
+    .then(user => {
+      if (!isCurrentNewApiAccountRequest(generation)) return;
+      newApiAccountUser.value = user;
+      quotaState.value = "idle";
+    })
+    .catch(error => {
+      if (!isCurrentNewApiAccountRequest(generation)) return;
+      quotaState.value = "error";
+      throw error;
+    })
+    .finally(() => { if (isCurrentNewApiAccountRequest(generation)) sessionRead = undefined; });
+  return sessionRead;
+}
 export function isCurrentNewApiAccountRequest(generation: number) { return generation === newApiAccountRequestGeneration; }
 export const agentNodeToolPermissions = computed(() => nodeToolPermissionsSchema.parse(settings.value.agentNodeTools ?? {}));
 // ACT: 页面在 loadSettings 完成后才挂载，加载标记仅保留在设置初始化与自动保存内部。
@@ -182,8 +217,8 @@ export const newApiModelNotice = ref("");
 export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
 let modelAccountVersion = 0;
 
-watch(() => [newApiAccountUser.value?.id, newApiAccountUser.value?.toonflowKeyStatus] as const, ([id, status], previous) => {
-  if (previous && id === previous[0] && status === previous[1]) return;
+watch([() => newApiAccountUser.value?.id, () => newApiAccountUser.value?.toonflowKeyStatus,
+  () => currentUser.value?.id, publicWeb, multiTenantEnabled], () => {
   modelAccountVersion++;
   availableModels.value = [];
   invalidateNodeModels("language");
@@ -208,11 +243,7 @@ function syncNewApiAccountStatus(type: "language" | "media" = "language") {
     return;
   }
   if (confirmingAccountSession) return;
-  const generation = nextNewApiAccountRequestGeneration();
-  confirmingAccountSession = http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
-    .then(user => {
-      if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = user;
-    })
+  confirmingAccountSession = refreshNewApiSession()
     .catch(() => {})
     .finally(() => { confirmingAccountSession = undefined; });
 }
@@ -247,10 +278,7 @@ export async function loadSettings() {
   settings.value = data.data;
   settingsRevision = headers["x-toonflow-settings-revision"] === undefined ? undefined : Number(headers["x-toonflow-settings-revision"]);
   if (canReadNewApiSession()) {
-    const generation = nextNewApiAccountRequestGeneration();
-    await http<NewApiUser | null>({ method: "GET", url: "/api/account/session" })
-      .then(user => { if (isCurrentNewApiAccountRequest(generation)) newApiAccountUser.value = user; })
-      .catch(() => {});
+    await refreshNewApiSession().catch(() => {});
   }
   await refreshModelChoices().catch(() => {});
   // 等初始化引发的监听执行完，再允许自动保存。

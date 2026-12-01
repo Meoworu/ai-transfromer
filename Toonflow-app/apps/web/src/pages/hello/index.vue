@@ -70,7 +70,7 @@ import { mobileConnectionLabel } from "@/lib/mobile";
 import { isRemoteConnection } from "@/lib/platform";
 
 const accountPanel = defineAsyncComponent(() => import("@/components/settings/panels/account/index.vue"));
-const languageModel = defineAsyncComponent(() => import("@/components/settings/panels/languageModel/index.vue"));
+const languageModel = defineAsyncComponent(() => import("@/components/settings/panels/languageModel/providerSetup.vue"));
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const mobileConnectVisible = ref(false);
 const view = ref<"welcome" | "custom">("welcome");
