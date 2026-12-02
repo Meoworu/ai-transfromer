@@ -1486,6 +1486,19 @@ const defaultEdgeOptions = markRaw({
     cursor: grab;
   }
 
+  :deep(.vue-flow__node .nodeSkeleton .cardContainer > .contentCard) {
+    box-shadow: 0 4px 10px rgb(44 41 37 / 10%), 0 14px 32px rgb(44 41 37 / 16%);
+  }
+
+  :deep(.vue-flow__node.selected .nodeSkeleton .cardContainer > .contentCard) {
+    border-color: var(--el-color-primary);
+    box-shadow: 0 0 0 1px var(--el-color-primary), 0 6px 14px rgb(44 41 37 / 12%), 0 18px 36px rgb(44 41 37 / 20%);
+  }
+
+  :deep(.vue-flow__node .nodeSkeleton .floatingSlot > .el-card) {
+    box-shadow: 0 8px 24px rgb(44 41 37 / 16%);
+  }
+
   &.edgesHidden :deep(.vue-flow__edges:not(:has(.edgeNodeActive))) {
     display: none;
   }

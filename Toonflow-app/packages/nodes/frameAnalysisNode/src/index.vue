@@ -532,10 +532,11 @@ async function processVideo() {
   .warningMessage { margin: 6px 0 2px; color: var(--el-color-warning); font-size: 12px; line-height: 1.6; }
 }
 .promptCard {
+  :deep(.el-card__body) { overflow-x: clip; }
   .promptHeader {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;
     .dimensionOptions {
-      display: flex; align-items: center; gap: 20px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
       .el-checkbox { margin-right: 0; }
       :deep(.el-checkbox__label) { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
     }
@@ -544,13 +545,13 @@ async function processVideo() {
   .overLimit { color: var(--el-color-danger); }
   .localHint { margin: 12px 0 18px; color: var(--el-text-color-secondary); font-size: 12px; }
   .promptFooter {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
     .modelSelect { width: 190px; min-width: 0; flex-shrink: 0;
       :deep(.el-select__wrapper) { gap: 6px; padding: 0; box-shadow: none; background: transparent; }
     }
     .localLabel { display: inline-flex; align-items: center; gap: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
     .promptActions {
-      display: flex; align-items: center; gap: 12px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
       .el-button { margin: 0; }
       .sendButton {
         height: 32px; padding: 0 12px;

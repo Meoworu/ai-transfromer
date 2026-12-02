@@ -121,7 +121,7 @@
       <el-card
         class="contentCard"
         :class="{ selected: node.selected }"
-        shadow="never"
+        shadow="always"
         :bodyStyle="{ padding: '8px' }"
         :style="{ minHeight: `${cardHeight}px` }">
         <div v-if="loading" class="loadingContent" role="status" aria-label="节点加载中">
@@ -725,6 +725,10 @@ watch(
     z-index: 2;
     transform: translateX(-50%);
 
+    :deep(.el-card) {
+      box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    }
+
     &.topSlot {
       bottom: calc(100% + 12px);
     }
@@ -802,6 +806,10 @@ watch(
   .cardContainer {
     position: relative;
 
+    .contentCard {
+      box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
+    }
+
     .resizeCorner {
       position: absolute;
       /* 拖柄内侧角轻贴圆角边框，主体留在边框外。 */
@@ -829,7 +837,8 @@ watch(
     }
 
     .contentCard.selected {
-      border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-border-color-light));
+      border-color: var(--el-color-primary);
+      box-shadow: 0 0 0 1px var(--el-color-primary), 0 10px 28px rgb(0 0 0 / 14%);
     }
 
     .contentCard .loadingContent {
