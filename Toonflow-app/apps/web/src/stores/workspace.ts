@@ -9,12 +9,20 @@ export type Project = {
   lastOpenedAt: number;
 };
 
+export type PendingQuickCreationDraft = {
+  prompt: string;
+  model?: string;
+  attachments?: AgentAttachment[];
+  assetPaths?: { path: string; mimeType: string }[];
+};
+
 export const useWorkspaceStore = defineStore("workspace", () => {
   const project = ref<Project | null>(null);
   const projectList = ref<Project[]>([]);
   const projectLoading = ref(false);
   const projectLoadingVisible = ref(false);
   const pendingAgentMessage = ref<{ directory: string; prompt: string; attachments?: AgentAttachment[]; model: string } | null>(null);
+  const pendingQuickCreation = ref<PendingQuickCreationDraft | null>(null);
   // 白模预演打开过的场景文件夹，与普通项目列表分开；最近打开的排在最前。
   const sceneList = ref<Project[]>([]);
 
@@ -69,7 +77,34 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     if (project.value?.directory === path) project.value = null;
   }
 
-  return { project, projectList, sceneList, projectLoading, projectLoadingVisible, pendingAgentMessage, addProject, addScene, renameScene, removeScene, openProject, renameProject, removeProject };
+  function setPendingQuickCreation(draft: PendingQuickCreationDraft | null) {
+    pendingQuickCreation.value = draft;
+  }
+
+  function consumePendingQuickCreation() {
+    const draft = pendingQuickCreation.value;
+    pendingQuickCreation.value = null;
+    return draft;
+  }
+
+  return {
+    project,
+    projectList,
+    sceneList,
+    projectLoading,
+    projectLoadingVisible,
+    pendingAgentMessage,
+    pendingQuickCreation,
+    setPendingQuickCreation,
+    consumePendingQuickCreation,
+    addProject,
+    addScene,
+    renameScene,
+    removeScene,
+    openProject,
+    renameProject,
+    removeProject,
+  };
 }, {
   persist: {
     key: "toonflow.projectList",

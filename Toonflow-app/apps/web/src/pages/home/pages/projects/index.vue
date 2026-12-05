@@ -1,6 +1,9 @@
 <template>
   <section class="projectList" aria-labelledby="projectListTitle">
-    <h2 id="projectListTitle" class="projectListTitle">项目</h2>
+    <header class="projectListHeader">
+      <h2 id="projectListTitle" class="projectListTitle">画布创作</h2>
+      <p class="projectListSubtitle">适合分镜拆解、图生视频、多节点串联与 Agent 协同的长流程创作。</p>
+    </header>
     <div class="projectItems">
       <projectLaunchCard :disabled="disabled" :loading="loading" @create="emit('create')" />
       <projectCard v-for="project in sortedProjects" :key="project.directory" :project="project" :disabled="disabled" :actionsLoading="exportingDirectory === project.directory" @select="emit('open', project)">
@@ -70,11 +73,21 @@ async function renameProject(project: Project) {
   max-width: 1280px;
   margin: 0 auto;
 
-  .projectListTitle {
+  .projectListHeader {
     margin: 0 0 20px;
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.5;
+
+    .projectListTitle {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .projectListSubtitle {
+      margin: 4px 0 0;
+      color: var(--el-text-color-secondary);
+      font-size: 13px;
+    }
   }
 
   .projectItems {

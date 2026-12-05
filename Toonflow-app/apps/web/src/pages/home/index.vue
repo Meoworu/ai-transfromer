@@ -33,18 +33,21 @@
         <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openAccount="settingsDialog?.openPanel('account')" />
       </div>
     </aside>
-    <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll">
-      <div class="pageBody">
-        <el-main class="pageContent">
-          <homePage v-show="activeSection === 'home'" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
-          <projectsPage v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject()" @open="openProject" />
-          <explorePage v-show="activeSection === 'explore'" :scrollElement="pageScroll?.wrapRef" />
-          <trumanMapPage v-show="activeSection === 'trumanMap'" />
-        </el-main>
-      </div>
-    </el-scrollbar>
-    <!-- 素材库自带内部滚动，需要确定高度，所以与滚动区占同一格，而不放进滚动区。 -->
-    <assetsPage v-if="currentUser?.role !== 'user'" v-show="activeSection === 'assets'" :active="activeSection === 'assets'" />
+    <router-view v-slot="{ Component }">
+      <component :is="Component" v-if="activeSection === 'assets' && currentUser?.role !== 'user'" :active="true" />
+      <el-scrollbar v-else ref="pageScroll" class="pageScroll">
+        <div class="pageBody">
+          <el-main class="pageContent">
+            <component
+              :is="Component"
+              v-bind="activeViewProps"
+              @create="createProject"
+              @open="openProject"
+              @showSection="showSection" />
+          </el-main>
+        </div>
+      </el-scrollbar>
+    </router-view>
     <settings ref="settingsDialog" v-model="settingsVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
   </div>
@@ -53,11 +56,12 @@
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
 import axios from "axios";
-import { onMounted, onUnmounted, provide, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconCompass, IconFolder } from "@tabler/icons-vue";
+import { IconHome, IconCompass, IconLayoutGrid, IconPhotoAi } from "@tabler/icons-vue";
 import type { HomeAdvertisement, HomeAdvertisements } from "@toonflow/server/channel";
+import type { AgentAttachment } from "@/components/agent/types";
 import logoUrl from "@toonflow/assets/loomora.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser } from "@/stores/multiTenant";
@@ -67,11 +71,6 @@ import bg from "./bg.vue";
 import workspacePicker from "./workspacePicker.vue";
 import homeAdvertisementCarousel from "./homeAdvertisementCarousel.vue";
 import homeAccount from "./homeAccount.vue";
-import homePage from "./pages/home/index.vue";
-import projectsPage from "./pages/projects/index.vue";
-import explorePage from "./pages/explore/index.vue";
-import assetsPage from "./pages/assets/index.vue";
-import trumanMapPage from "./pages/trumanMap/index.vue";
 
 const settingsVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
@@ -79,18 +78,61 @@ provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id)
 const advertisements = ref<HomeAdvertisements>({ banner: null, banners: [], bannerMode: "carousel", bannerInterval: 5, sidebar: [] });
 const sidebarCollapsed = ref(false);
 const pageScroll = ref<ScrollbarInstance>();
-const activeSection = ref("home");
-const homeSections = [
-  { id: "home", label: "首页", icon: IconHome },
-  { id: "projects", label: "项目", icon: IconFolder },
-  { id: "explore", label: "探索", icon: IconCompass },
-];
+const route = useRoute();
 const router = useRouter();
+const sectionPaths: Record<string, string> = {
+  home: "/home",
+  image: "/image",
+  imageCreation: "/image",
+  projects: "/canvas-creation",
+  canvasCreation: "/canvas-creation",
+  explore: "/explore",
+  assets: "/assets",
+  trumanMap: "/truman-map",
+};
+const activeSection = computed(() => {
+  const name = typeof route.name === "string" ? route.name : "home";
+  return name;
+});
+const homeSections = computed(() => [
+  { id: "home", label: "首页", icon: IconHome },
+  ...(currentUser.value?.role !== "user" ? [{ id: "imageCreation", label: "图片创作", icon: IconPhotoAi }] : []),
+  { id: "canvasCreation", label: "画布创作", icon: IconLayoutGrid },
+  { id: "explore", label: "探索", icon: IconCompass },
+]);
 const pageLifetime = new AbortController();
 const creating = ref(false);
 const opening = ref(false);
 const relocationPicker = ref<InstanceType<typeof workspacePicker>>();
 const workspaceStore = useWorkspaceStore();
+const activeViewProps = computed(() => {
+  if (activeSection.value === "home") return { disabled: creating.value || opening.value, loading: creating.value };
+  if (activeSection.value === "canvasCreation") return { disabled: creating.value || opening.value, loading: creating.value || !!relocationPicker.value?.selecting };
+  if (activeSection.value === "explore") return { scrollElement: pageScroll.value?.wrapRef };
+  return {};
+});
+
+async function sendToCanvas(payload: { prompt: string; model?: string; assetPaths?: { path: string; mimeType: string }[] }) {
+  if (creating.value || opening.value) return;
+  const directory = await relocationPicker.value?.chooseDirectory();
+  if (!directory || pageLifetime.signal.aborted) return;
+  const attachments: AgentAttachment[] = [];
+  for (const item of payload.assetPaths ?? []) {
+    const response = await fetch(`/api/assets/read?path=${encodeURIComponent(item.path)}`, { signal: pageLifetime.signal });
+    if (!response.ok) throw new Error("读取参考图失败，请重试");
+    const blob = await response.blob();
+    const name = item.path.split("/").pop() || "image.png";
+    attachments.push({ name, path: item.path, mimeType: item.mimeType || blob.type || "image/png", file: new File([blob], name, { type: item.mimeType || blob.type || "image/png" }) });
+  }
+  await createProject({
+    directory,
+    prompt: payload.prompt.trim() || "请基于这张图片继续创作",
+    attachments,
+    model: payload.model ?? "",
+  });
+}
+
+provide("homeActions", { createProject, openProject, showSection, sendToCanvas, creating, opening });
 
 onMounted(() => {
   void loadAdvertisements();
@@ -107,9 +149,12 @@ watch([creating, opening], ([creating, opening]) => {
     workspaceStore.projectLoading = false;
   }
 }, { flush: "sync" });
-// 在设置里切换为子账号后素材库入口会隐藏，停留在素材库会让右侧空白。
+// 在设置里切换为子账号后图片创作与素材库入口会隐藏，停留在这些页面会让右侧受限。
 watch(() => currentUser.value?.role, role => {
-  if (role === "user" && activeSection.value === "assets") showSection("home");
+  if (role === "user" && (activeSection.value === "assets" || activeSection.value === "imageCreation")) showSection("home");
+});
+watch(() => route.path, () => {
+  pageScroll.value?.setScrollTop(0);
 });
 
 async function loadAdvertisements() {
@@ -204,7 +249,7 @@ async function activateAdvertisement(advertisement: HomeAdvertisement) {
     await router.push(target);
     if (resolved.matched.some(route => route.path === "/home")) {
       const section = typeof resolved.query.section === "string" ? resolved.query.section : resolved.hash.slice(1);
-      showSection(homeSections.some(item => item.id === section) ? section : "home");
+      showSection(Object.hasOwn(sectionPaths, section) ? section : "home");
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : "无法打开页面");
@@ -212,7 +257,8 @@ async function activateAdvertisement(advertisement: HomeAdvertisement) {
 }
 
 function showSection(section: string) {
-  activeSection.value = section;
+  const path = sectionPaths[section] ?? "/home";
+  if (route.path !== path) void router.push(path);
   pageScroll.value?.setScrollTop(0);
 }
 

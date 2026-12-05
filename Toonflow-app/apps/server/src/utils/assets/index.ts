@@ -199,3 +199,5 @@ export async function queryAssets(options: MentionQuery & { path?: string }) {
     } finally { search.busy = false; }
   } finally { release(); }
 }
+
+export { appendImageCreationRecord, generateGlobalImage, readImageCreationHistory, removeImageCreationRecord, type ImageCreationRecord } from "./imageCreation";

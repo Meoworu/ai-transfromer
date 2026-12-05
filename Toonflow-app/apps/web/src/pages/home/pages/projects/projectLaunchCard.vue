@@ -1,13 +1,13 @@
 <template>
   <el-card class="projectLaunchCard" shadow="never" :bodyStyle="{ padding: '0', height: '100%' }">
-    <button class="projectLaunch" type="button" :disabled="disabled || loading" :aria-busy="loading" title="选择空文件夹新建，或打开已有项目" @click="emit('create')">
+    <button class="projectLaunch" type="button" :disabled="disabled || loading" :aria-busy="loading" title="选择空文件夹新建画布，或打开已有画布工作区" @click="emit('create')">
       <span class="launchIcon">
         <icon-loader-2 v-if="loading" class="isLoading" :size="24" aria-hidden="true" />
         <icon-plus v-else :size="24" aria-hidden="true" />
       </span>
       <span class="launchText">
-        <span class="launchTitle">新建项目</span>
-        <span class="launchDescription">或打开已有项目</span>
+        <span class="launchTitle">新建画布</span>
+        <span class="launchDescription">或打开已有画布工作区</span>
       </span>
     </button>
   </el-card>

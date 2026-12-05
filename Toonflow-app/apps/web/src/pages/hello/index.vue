@@ -210,7 +210,7 @@ async function completeSetup() {
 
       .startButton {
         width: 100%;
-        min-height: 42px;
+        min-height: 44px;
       }
 
       .buttonIcon {

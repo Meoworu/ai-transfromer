@@ -19,78 +19,91 @@
           <template #footer>
             <div class="composerFooter">
               <div class="composerTools">
+                <el-segmented v-if="canUseImageCreation" v-model="quickMode" class="modeSwitch" :options="quickModeOptions" :disabled="disabled" aria-label="创作方式" />
                 <el-button class="attachmentButton" text circle :icon="IconPaperclip" :disabled="disabled" aria-label="添加附件" title="添加附件" @click="attachmentInput?.click()" />
-                <workspacePicker ref="promptWorkspacePicker" v-model="workspaceDirectory" :disabled="disabled" />
+                <workspacePicker v-if="quickMode === 'canvas'" ref="promptWorkspacePicker" v-model="workspaceDirectory" :disabled="disabled" />
               </div>
               <div class="sendActions">
-                <modelPopover v-model="selectedModel" class="modelSelect" :disabled="disabled" :requireVision="promptAttachments.some(item => item.mimeType.startsWith('image/'))" />
-                <el-button class="sendButton" type="primary" :circle="!!workspaceDirectory" :icon="workspaceDirectory ? IconArrowUp : IconFolder" :loading="loading" :disabled="disabled" :aria-label="workspaceDirectory ? '发送' : '选择工作目录'" @click="workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
-                  <template v-if="!workspaceDirectory" #default>选择工作目录</template>
+                <modelPopover v-if="quickMode === 'canvas'" v-model="selectedModel" class="modelSelect" :disabled="disabled" :requireVision="promptAttachments.some(item => item.mimeType.startsWith('image/'))" />
+                <el-button
+                  class="sendButton"
+                  type="primary"
+                  :circle="quickMode === 'image' || !!workspaceDirectory"
+                  :icon="quickMode === 'canvas' && !workspaceDirectory ? IconFolder : IconArrowUp"
+                  :loading="loading"
+                  :disabled="disabled || (quickMode === 'image' && !prompt.trim() && !promptAttachments.length)"
+                  :aria-label="quickMode === 'canvas' && !workspaceDirectory ? '选择工作目录' : '开始创作'"
+                  @click="quickMode === 'image' ? submitQuickImage() : workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
+                  <template v-if="quickMode === 'canvas' && !workspaceDirectory" #default>选择工作目录</template>
                 </el-button>
               </div>
             </div>
           </template>
         </el-card>
-        <p v-if="!workspaceDirectory" class="workspaceHint" role="status">请先选择一个空文件夹作为工作目录，画布和素材会保存在这里。</p>
+        <p v-if="quickMode === 'canvas' && !workspaceDirectory" class="workspaceHint" role="status">请先选择一个空文件夹作为工作目录，画布和素材会保存在这里。</p>
       </div>
     </section>
-    <section class="previewSection" aria-labelledby="homeProjectsTitle">
-      <div class="sectionHeader">
-        <div class="sectionTitle"><h2 id="homeProjectsTitle">最近项目</h2><p>从上次停下的地方继续</p></div>
-        <button class="moreButton" type="button" @click="emit('showSection', 'projects')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
-      </div>
-      <div class="previewGrid">
-        <projectLaunchCard :disabled="disabled" :loading="loading" @create="emit('create')" />
-        <projectCard v-for="project in recentProjects" :key="project.directory" :project="project" :disabled="disabled" @select="emit('open', project)" />
+
+    <section class="capabilityEntrySection" aria-label="核心创作入口">
+      <div class="capabilityGrid">
+        <button v-if="canUseImageCreation" type="button" class="capabilityCard" @click="emit('showSection', 'imageCreation')">
+          <icon-photo-ai :size="20" class="capabilityIcon" aria-hidden="true" />
+          <strong>图片创作</strong>
+          <span>无需建目录，直出图与参考图编辑</span>
+        </button>
+        <button type="button" class="capabilityCard" @click="emit('showSection', 'canvasCreation')">
+          <icon-layout-grid :size="20" class="capabilityIcon" aria-hidden="true" />
+          <strong>画布创作</strong>
+          <span>多节点串联，图生视频与 Agent 协同</span>
+        </button>
+        <button type="button" class="capabilityCard" @click="emit('showSection', 'trumanMap')">
+          <icon-cube :size="20" class="capabilityIcon" aria-hidden="true" />
+          <strong>白模预演</strong>
+          <span>3D 场景搭景、镜头调度与分镜预览</span>
+        </button>
+        <button type="button" class="capabilityCard" @click="emit('showSection', 'explore')">
+          <icon-compass :size="20" class="capabilityIcon" aria-hidden="true" />
+          <strong>探索灵感</strong>
+          <span>浏览精选创作案例与工作流示例</span>
+        </button>
       </div>
     </section>
-    <section v-if="exploreProjects.length" class="previewSection" aria-labelledby="homeExploreTitle">
-      <div class="sectionHeader">
-        <div class="sectionTitle"><h2 id="homeExploreTitle">探索灵感</h2></div>
-        <button class="moreButton" type="button" @click="emit('showSection', 'explore')">更多<icon-chevron-right :size="16" aria-hidden="true" /></button>
-      </div>
-      <div class="previewGrid exploreGrid">
-        <exploreCard v-for="item in exploreProjects" :key="item.id" :item="item" @click="selectedProjectId = item.id" />
-      </div>
-    </section>
-    <exploreDetail v-if="selectedProjectId" :projectId="selectedProjectId" @close="selectedProjectId = ''" />
+
+    <featuredModels @openImage="emit('showSection', 'imageCreation')" @openCanvas="emit('showSection', 'canvasCreation')" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { locale, translate } from "@toonflow/i18n/vue";
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { ElMessage, type InputInstance } from "element-plus";
 import { getReadableFileMimeType, readableFileAccept } from "@toonflow/server/documentFormats";
-import type { ExplorePage, ExploreProject } from "@toonflow/server/channel";
-import { IconArrowUp, IconFolder, IconPaperclip } from "@tabler/icons-vue";
+import { IconArrowUp, IconCompass, IconCube, IconFolder, IconLayoutGrid, IconPaperclip, IconPhotoAi } from "@tabler/icons-vue";
 import modelPopover from "@/components/modelPopover.vue";
 import attachmentList from "@/components/agent/attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "@/components/agent/textAttachments";
 import type { AgentAttachment } from "@/components/agent/types";
-import { useWorkspaceStore, type Project } from "@/stores/workspace";
-import http from "@/lib/http";
+import { useWorkspaceStore } from "@/stores/workspace";
+import { currentUser } from "@/stores/multiTenant";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
-import projectCard from "../projects/projectCard.vue";
-import projectLaunchCard from "../projects/projectLaunchCard.vue";
-import exploreCard from "../explore/exploreCard.vue";
-import exploreDetail from "../explore/exploreDetail.vue";
+import featuredModels from "./featuredModels.vue";
 
 const props = defineProps<{ disabled: boolean; loading: boolean }>();
 const emit = defineEmits<{
   // 新建项目卡片不传请求，由外壳选择文件夹新建或打开。
   create: [request?: { directory: string; prompt: string; attachments: AgentAttachment[]; model: string }];
-  open: [project: Project];
   showSection: [section: string];
 }>();
 const workspaceStore = useWorkspaceStore();
-const pageLifetime = new AbortController();
-const recentProjects = computed(() => [...workspaceStore.projectList].sort((left, right) => right.lastOpenedAt - left.lastOpenedAt).slice(0, 3));
-const exploreProjects = shallowRef<ExploreProject[]>([]);
-const selectedProjectId = ref("");
 const promptWorkspacePicker = ref<InstanceType<typeof workspacePicker>>();
 const workspaceDirectory = ref(workspaceStore.project?.directory ?? "");
+const canUseImageCreation = computed(() => currentUser.value?.role !== "user");
+const quickMode = ref<"image" | "canvas">(canUseImageCreation.value ? "image" : "canvas");
+const quickModeOptions = [{ label: "快速生图", value: "image" }, { label: "新建画布", value: "canvas" }];
 const selectedModel = ref("");
+watch(canUseImageCreation, allowed => {
+  if (!allowed && quickMode.value === "image") quickMode.value = "canvas";
+});
 const prompt = ref("");
 const promptInput = ref<InputInstance>();
 const promptAttachments = ref<AgentAttachment[]>([]);
@@ -113,7 +126,6 @@ const placeholderPhrases = [
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));
 
 onMounted(() => {
-  void loadExploreProjects();
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
@@ -154,7 +166,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  pageLifetime.abort();
   window.removeEventListener("dragend", clearAttachmentDrag, true);
   window.removeEventListener("drop", clearAttachmentDrag, true);
   window.removeEventListener("blur", clearAttachmentDrag);
@@ -163,18 +174,16 @@ watch(() => props.disabled, disabled => {
   if (disabled) clearAttachmentDrag();
 }, { flush: "sync" });
 
-// 首页只预览前 3 个作品：云端未开放或加载失败时不显示该区块，完整列表、错误提示与重试在探索面板。
-async function loadExploreProjects() {
-  try {
-    const result = await http<ExplorePage>({ method: "POST", url: "/api/channel/community/getExploreProjects", signal: pageLifetime.signal, data: { limit: 3 } });
-    exploreProjects.value = result.list.slice(0, 3);
-  } catch (error) {
-    if (!pageLifetime.signal.aborted) console.warn("加载探索作品失败", error);
-  }
-}
-
 function submit() {
   emit("create", { directory: workspaceDirectory.value, prompt: prompt.value, attachments: [...promptAttachments.value], model: selectedModel.value });
+}
+
+function submitQuickImage() {
+  workspaceStore.setPendingQuickCreation({
+    prompt: prompt.value.trim(),
+    attachments: [...promptAttachments.value],
+  });
+  emit("showSection", "imageCreation");
 }
 
 function pasteAttachments(event: ClipboardEvent) {
@@ -472,63 +481,36 @@ async function restoreAttachment(index: number) {
     }
   }
 
-  .previewSection {
-    margin-bottom: 56px;
+  .capabilityEntrySection {
+    margin-top: 28px;
 
-    .sectionHeader {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 20px;
+    .capabilityGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+      gap: 14px;
 
-      .sectionTitle {
+      .capabilityCard {
         display: flex;
         flex-direction: column;
-        gap: 3px;
-
-        p { margin: 0; color: var(--loomora-text-muted); font-size: 0.8125rem; }
-      }
-
-      h2 {
-        margin: 0;
-        font-family: var(--loomora-font-title);
-        font-size: 1.6875rem;
-        font-weight: 500;
-        line-height: 1.5;
-      }
-
-      .moreButton {
-        display: inline-flex;
-        align-items: center;
-        flex-shrink: 0;
-        gap: 4px;
-        min-height: 32px;
-        padding: 0 2px;
-        border: 0;
-        border-radius: calc(var(--ui-radius) * 2);
-        background: transparent;
-        color: var(--el-color-primary);
+        align-items: flex-start;
+        gap: 6px;
+        min-height: 92px;
+        padding: 16px 18px;
+        border: 1px solid var(--loomora-border);
+        border-radius: 16px;
+        background: var(--loomora-surface-raised);
+        color: var(--loomora-text);
         font: inherit;
-        font-size: 14px;
-        font-weight: 500;
+        text-align: start;
         cursor: pointer;
-        transition: background-color 0.2s;
+        transition: border-color 0.2s, transform 0.2s;
 
-        &:hover { text-decoration: underline; }
+        &:hover { border-color: var(--el-color-primary-light-5); transform: translateY(-2px); }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
-        &:dir(rtl) svg { transform: scaleX(-1); }
-
-        @media (prefers-reduced-motion: reduce) { transition: none; }
+        .capabilityIcon { color: var(--el-color-primary); }
+        strong { font-size: 15px; font-weight: 600; }
+        span { color: var(--loomora-text-muted); font-size: 12px; line-height: 1.5; }
       }
-    }
-
-    .previewGrid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-      gap: 20px;
-
-      &.exploreGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
     }
   }
 

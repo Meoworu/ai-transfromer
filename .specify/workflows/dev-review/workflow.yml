@@ -1,0 +1,82 @@
+schema_version: "1.0"
+workflow:
+  id: dev-review
+  name: Develop and Review
+  version: "1.1.0"
+  description: "Use Claude or Codex to implement an existing feature and review until PASS"
+
+inputs:
+  feature:
+    type: string
+    required: true
+    prompt: "Feature directory name under specs/"
+  base:
+    type: string
+    default: origin/master
+    prompt: "Git ref used as the review base"
+  agent:
+    type: string
+    default: claude
+    enum: [claude, codex]
+    prompt: "Coding agent"
+
+steps:
+  - id: preflight
+    type: shell
+    strict: true
+    env:
+      FEATURE: "{{ inputs.feature }}"
+      BASE_REF: "{{ inputs.base }}"
+      AGENT: "{{ inputs.agent }}"
+    run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" preflight'
+
+  - id: implement-and-review
+    type: do-while
+    max_iterations: 10
+    condition: "{{ steps.verdict.output.data.status == 'BLOCKED' }}"
+    steps:
+      - id: implement
+        type: shell
+        strict: true
+        timeout: null
+        env:
+          FEATURE: "{{ inputs.feature }}"
+          RUN_ID: "{{ context.run_id }}"
+          AGENT: "{{ inputs.agent }}"
+        run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" implement'
+
+      - id: commit
+        type: shell
+        strict: true
+        env:
+          FEATURE: "{{ inputs.feature }}"
+          AGENT: "{{ inputs.agent }}"
+        run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" commit'
+
+      - id: review
+        type: shell
+        strict: true
+        timeout: null
+        env:
+          FEATURE: "{{ inputs.feature }}"
+          BASE_REF: "{{ inputs.base }}"
+          RUN_ID: "{{ context.run_id }}"
+          AGENT: "{{ inputs.agent }}"
+        run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" review'
+
+      - id: verdict
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          FEATURE: "{{ inputs.feature }}"
+          RUN_ID: "{{ context.run_id }}"
+        run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" verdict'
+
+  - id: require-pass
+    type: shell
+    strict: true
+    env:
+      STATUS: "{{ steps.verdict.output.data.status }}"
+      FEATURE: "{{ inputs.feature }}"
+    run: 'bash "$SPECKIT_WORKFLOW_DIR/scripts/run.sh" require-pass'

@@ -1,6 +1,6 @@
 <template>
   <div class="modelLoginGuide">
-    <span>登录 New API 账号后即可使用有权限的模型，无需手动配置 API Key。</span>
+    <span>登录 Loomora 后即可使用账号可用的模型，无需手动配置 API Key。</span>
     <el-button type="primary" size="small" @click.stop="openLogin">前往登录</el-button>
   </div>
 </template>

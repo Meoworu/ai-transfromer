@@ -212,8 +212,19 @@ type ResolvedAiModel = {
   reasoningLevels: ThinkingLevel[];
 };
 const availableModels = ref<ResolvedAiModel[]>([]);
-// New API 目录读取失败时的原因；本地模型仍正常显示。
+// 账号服务模型目录读取失败时的原因；本地模型仍正常显示。
 export const newApiModelNotice = ref("");
+
+export function formatAccountMessage(message: string): string {
+  return message
+    .replace(/New\s*API/gi, "Loomora 账号服务")
+    .replace(/Toonflow\s*专属\s*API\s*Key/gi, "Loomora 专属 API Key");
+}
+
+export function formatAccountError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error && error.message.trim() ? error.message.trim() : fallback;
+  return formatAccountMessage(raw);
+}
 export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
 let modelAccountVersion = 0;
 
@@ -254,7 +265,7 @@ export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
   const models = await readNodeModels<ResolvedAiModel>("language", signal, fresh);
   if (version === multiTenantVersion && accountVersion === modelAccountVersion) {
     applyModelReasoning(models);
-    newApiModelNotice.value = readNodeModelsNotice("language");
+    newApiModelNotice.value = formatAccountMessage(readNodeModelsNotice("language"));
     syncNewApiAccountStatus("language");
   }
 }

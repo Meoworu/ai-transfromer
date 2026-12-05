@@ -28,7 +28,7 @@ import { IconLogin, IconLogout, IconSettings } from "@tabler/icons-vue";
 import { translate } from "@toonflow/i18n/vue";
 import type { NewApiUser } from "@toonflow/server/channel";
 import http from "@/lib/http";
-import { refreshNewApiSession, newApiQuotaText, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
+import { formatAccountError, refreshNewApiSession, newApiQuotaText, newApiAccountUser, nextNewApiAccountRequestGeneration } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { isRemoteConnection } from "@/lib/platform";
 
@@ -90,12 +90,12 @@ async function handleCommand(command: string) {
         if (!current) {
           nextNewApiAccountRequestGeneration();
           newApiAccountUser.value = null;
-          ElMessage.warning("已退出 Loomora Studio，New API 会话撤销失败");
+          ElMessage.warning("已退出 Loomora Studio，账号会话撤销失败");
           return;
         }
       } catch { /* keep the account visible when logout status cannot be confirmed */ }
     }
-    ElMessage.error(error instanceof Error ? error.message : translate("退出登录失败"));
+    ElMessage.error(publicWeb.value ? (error instanceof Error ? error.message : translate("退出登录失败")) : formatAccountError(error, translate("退出登录失败")));
   } finally {
     loggingOut.value = false;
   }
