@@ -1,5 +1,5 @@
 <template>
-  <el-select :modelValue="selectedKey" :placeholder="placeholder" filterable class="mvModelSelect" @update:modelValue="selectModel">
+  <el-select :modelValue="selectedKey" :placeholder="placeholder" filterable noDataText="暂无可用模型，请先在设置中登录或配置模型" class="mvModelSelect" @update:modelValue="selectModel">
     <el-option v-for="option in options" :key="optionKey(option)" :label="`${option.providerLabel || option.providerId} / ${option.label || option.modelId}`" :value="optionKey(option)" />
   </el-select>
 </template>

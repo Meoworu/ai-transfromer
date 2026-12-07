@@ -1,4 +1,5 @@
 import axios from "axios";
+import { readNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
 export type MvStageId = "lyrics" | "script" | "assets" | "video" | "assemble";
 export type MvNarrativeMode = "storyline" | "moodboard" | "performanceMix";
 export type MvCreativeDirection = { mood: string; narrativeMode: MvNarrativeMode; directorNotes?: string };
@@ -9,12 +10,12 @@ export type MvProject = { id: string; songName: string; style: string; aspectRat
 export type MvModelOption = { providerId: string; providerLabel?: string; modelId: string; label?: string; type?: "image" | "video" | "audio" };
 export type MvModelCatalog = { text: MvModelOption[]; image: MvModelOption[]; video: MvModelOption[] };
 export async function listMvModels(): Promise<MvModelCatalog> {
-  const [textResponse, mediaResponse] = await Promise.all([
-    axios.get("/api/ai/models"),
-    axios.get("/api/ai/media/models"),
+  const [textResult, mediaResult] = await Promise.allSettled([
+    readNodeModels<MvModelOption>("language"),
+    readNodeModels<MvModelOption>("media"),
   ]);
-  const text = Array.isArray(textResponse.data?.data) ? (textResponse.data.data as MvModelOption[]) : [];
-  const media = Array.isArray(mediaResponse.data?.data) ? (mediaResponse.data.data as MvModelOption[]) : [];
+  const text = textResult.status === "fulfilled" && Array.isArray(textResult.value) ? textResult.value : [];
+  const media = mediaResult.status === "fulfilled" && Array.isArray(mediaResult.value) ? mediaResult.value : [];
   return {
     text,
     image: media.filter(item => item.type === "image"),
