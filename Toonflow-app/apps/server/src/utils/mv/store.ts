@@ -47,6 +47,9 @@ async function persistProject(project: MvProject, changedStage?: MvStageId) {
     if (changedStage) project.stages = updateStage(mvWorkflow, project.stages, changedStage, "completed") as MvProject["stages"];
     if (changedStage) project.currentStage = changedStage;
     project.updatedAt = Date.now();
+    project.coverPath = project.assets.find(item => item.status === "completed" && item.imagePath)?.imagePath
+      ?? project.shots.find(item => item.keyframeStatus === "completed" && item.keyframePath)?.keyframePath
+      ?? project.coverPath;
     project.stageStatuses = Object.fromEntries(Object.entries(project.stages).map(([id, state]) => [id, state.status])) as MvProject["stageStatuses"];
     const index = await readIndex();
     const { id, workflowType, songName, style, aspectRatio, resolution, durationSeconds, currentStage, stageStatuses, coverPath, createdAt, updatedAt } = project;
