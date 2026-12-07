@@ -21,17 +21,21 @@ export function registerAppearance() {
     root.style.setProperty("--el-color-primary", primaryColor);
     for (let level = 1; level <= 9; level++) {
       root.style.setProperty(`--el-color-primary-light-${level}`,
-        `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#292520" : "#fffaf3"})`);
+        `color-mix(in srgb, ${primaryColor} ${100 - level * 10}%, ${dark ? "#14161a" : "#fffaf3"})`);
     }
     root.style.setProperty("--el-color-primary-dark-2", `color-mix(in srgb, ${primaryColor} 80%, ${dark ? "#fff" : "#000"})`);
-    root.style.setProperty("--loomora-surface", dark ? "#24211e" : "#f8f5ef");
-    root.style.setProperty("--loomora-surface-raised", dark ? "#2e2a26" : "#fffdfa");
-    root.style.setProperty("--loomora-canvas", dark ? "#1b1917" : "#eee9df");
-    root.style.setProperty("--loomora-border", dark ? "#49413a" : "#e4ddd2");
-    root.style.setProperty("--loomora-text", dark ? "#f4eee4" : "#2c2925");
-    root.style.setProperty("--loomora-text-muted", dark ? "#b8aea2" : "#746e65");
-    root.style.setProperty("--loomora-background-ink", dark ? "#dc8d70" : "#b85c3b");
-    root.style.setProperty("--loomora-canvas-dot", dark ? "#70483d" : "#d7b6aa");
+    root.style.setProperty("--loomora-surface", dark ? "#14161a" : "#f8f5ef");
+    root.style.setProperty("--loomora-surface-raised", dark ? "#1c1f26" : "#fffdfa");
+    root.style.setProperty("--loomora-surface-hover", dark ? "#242832" : "#f2ece2");
+    root.style.setProperty("--loomora-canvas", dark ? "#0d0e11" : "#eee9df");
+    root.style.setProperty("--loomora-border", dark ? "#282c36" : "#e4ddd2");
+    root.style.setProperty("--loomora-border-strong", dark ? "#3a404f" : "#d3c8b8");
+    root.style.setProperty("--loomora-text", dark ? "#f2f3f5" : "#2c2925");
+    root.style.setProperty("--loomora-text-muted", dark ? "#a1a7b3" : "#746e65");
+    root.style.setProperty("--loomora-text-subtle", dark ? "#6b7280" : "#948c82");
+    root.style.setProperty("--loomora-ember-muted", dark ? "#3b251d" : "#f5e5de");
+    root.style.setProperty("--loomora-background-ink", dark ? "#d96b43" : "#b85c3b");
+    root.style.setProperty("--loomora-canvas-dot", dark ? "#4a2c22" : "#d7b6aa");
     if (window === window.top && hostWindow.__electrobunSendToHost) {
       const style = getComputedStyle(root);
       hostWindow.__electrobunSendToHost({

@@ -2,9 +2,8 @@
   <div class="homePanel">
     <section class="creationPanel" aria-label="创建项目">
       <div class="brand">
-        <span class="eyebrow">你的创作空间</span>
         <h1>把想法做成画面</h1>
-        <p>写下一个想法，从这里开始创作。</p>
+        <p>写下一个想法，从图片直出或 MV 制作开始创作。</p>
       </div>
       <div class="promptArea">
         <el-card class="promptCard" :class="{ draggingAttachments }" shadow="never" @dragenter.capture="dragEnterAttachments" @dragover.capture="dragOverAttachments" @dragleave.capture="dragLeaveAttachments" @drop.capture="dropAttachments">
@@ -51,6 +50,11 @@
           <strong>图片创作</strong>
           <span>无需建目录，直出图与参考图编辑</span>
         </button>
+        <button type="button" class="capabilityCard" @click="emit('showSection', 'mvCreation')">
+          <icon-movie :size="20" class="capabilityIcon" aria-hidden="true" />
+          <strong>MV制作</strong>
+          <span>歌词成片，资产与分镜一站式制作</span>
+        </button>
         <button type="button" class="capabilityCard" @click="emit('showSection', 'canvasCreation')">
           <icon-layout-grid :size="20" class="capabilityIcon" aria-hidden="true" />
           <strong>画布创作</strong>
@@ -60,11 +64,6 @@
           <icon-cube :size="20" class="capabilityIcon" aria-hidden="true" />
           <strong>白模预演</strong>
           <span>3D 场景搭景、镜头调度与分镜预览</span>
-        </button>
-        <button type="button" class="capabilityCard" @click="emit('showSection', 'explore')">
-          <icon-compass :size="20" class="capabilityIcon" aria-hidden="true" />
-          <strong>探索灵感</strong>
-          <span>浏览精选创作案例与工作流示例</span>
         </button>
       </div>
     </section>
@@ -78,7 +77,7 @@ import { locale, translate } from "@toonflow/i18n/vue";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { ElMessage, type InputInstance } from "element-plus";
 import { getReadableFileMimeType, readableFileAccept } from "@toonflow/server/documentFormats";
-import { IconArrowUp, IconCompass, IconCube, IconFolder, IconLayoutGrid, IconPaperclip, IconPhotoAi } from "@tabler/icons-vue";
+import { IconArrowUp, IconCube, IconFolder, IconLayoutGrid, IconMovie, IconPaperclip, IconPhotoAi } from "@tabler/icons-vue";
 import modelPopover from "@/components/modelPopover.vue";
 import attachmentList from "@/components/agent/attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "@/components/agent/textAttachments";
@@ -505,7 +504,12 @@ async function restoreAttachment(index: number) {
         cursor: pointer;
         transition: border-color 0.2s, transform 0.2s;
 
-        &:hover { border-color: var(--el-color-primary-light-5); transform: translateY(-2px); }
+        &:hover {
+          border-color: color-mix(in srgb, var(--el-color-primary) 48%, var(--loomora-border));
+          background: var(--loomora-surface-hover);
+          transform: translateY(-2px);
+          box-shadow: 0 12px 28px rgb(0 0 0 / 32%);
+        }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
         .capabilityIcon { color: var(--el-color-primary); }
         strong { font-size: 15px; font-weight: 600; }

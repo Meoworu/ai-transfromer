@@ -489,8 +489,8 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
       &:disabled { cursor: wait; opacity: 0.6; }
       &.active {
-        background: color-mix(in srgb, var(--el-color-primary) 13%, var(--loomora-surface-raised));
-        color: var(--loomora-text);
+        background: var(--loomora-ember-muted);
+        color: var(--el-color-primary-light-2);
         font-weight: 600;
       }
     }

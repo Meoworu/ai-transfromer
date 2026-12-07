@@ -497,6 +497,13 @@ onMounted(() => {
         border-radius: 16px;
         overflow: hidden;
         background: var(--loomora-surface-raised);
+        transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+
+        &:hover {
+          border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--loomora-border));
+          transform: translateY(-2px);
+          box-shadow: 0 12px 28px rgb(0 0 0 / 34%);
+        }
 
         .imagePreviewButton {
           padding: 0;
@@ -534,7 +541,9 @@ onMounted(() => {
             justify-content: space-between;
             gap: 8px;
             color: var(--el-text-color-secondary);
+            font-family: var(--loomora-font-mono);
             font-size: 12px;
+            font-variant-numeric: tabular-nums;
           }
 
           .cardActions {

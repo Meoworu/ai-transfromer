@@ -39,7 +39,7 @@ function draw() {
       const leftDistance = Math.hypot((x - leftCenterX) / (width * 0.36), (y - leftCenterY) / (height * 0.42));
       const signal = Math.max(0, 1 - rightDistance) * 0.8 + Math.max(0, 1 - leftDistance) * 0.35;
       const rhythm = Math.sin(x * 0.06 + y * 0.025) * 0.09;
-      const opacity = (dark ? 0.2 : 0.18) * strength * Math.max(0, signal + rhythm);
+      const opacity = (dark ? 0.1 : 0.16) * strength * Math.max(0, signal + rhythm);
       if (opacity < 0.008) continue;
       context.globalAlpha = opacity;
       context.fillStyle = ink;

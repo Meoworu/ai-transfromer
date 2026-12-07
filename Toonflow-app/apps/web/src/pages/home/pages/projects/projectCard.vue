@@ -43,10 +43,10 @@ const menuVisible = ref(false);
   border-radius: 18px;
   border-color: var(--loomora-border);
   background: var(--loomora-surface-raised);
-  box-shadow: 0 8px 26px rgb(64 45 30 / 6%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
   transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 
-  &:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--loomora-border)); box-shadow: 0 14px 32px rgb(64 45 30 / 10%); }
+  &:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--loomora-border)); box-shadow: 0 12px 28px rgb(0 0 0 / 36%); }
 
   &:focus-within { border-color: var(--el-color-primary-light-5); }
 

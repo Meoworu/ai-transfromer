@@ -168,19 +168,20 @@ async function save() {
 
 <style scoped lang="scss">
 .stage {
-  max-width: 960px;
+  max-width: 920px;
 
   .stageHeader {
     margin-bottom: 14px;
 
     h2 {
       margin: 0;
+      font-size: 18px;
     }
 
     .stageHint {
       margin: 4px 0 0;
       font-size: 13px;
-      color: var(--el-text-color-secondary);
+      color: var(--loomora-text-muted);
     }
   }
 
@@ -202,8 +203,9 @@ async function save() {
 
   .bibleSection {
     margin-bottom: 12px;
-    border: 1px solid var(--el-border-color);
-    border-radius: 10px;
+    border: 1px solid var(--loomora-border);
+    border-radius: 12px;
+    background: var(--loomora-canvas);
     overflow: hidden;
   }
 
@@ -214,15 +216,15 @@ async function save() {
     width: 100%;
     padding: 10px 14px;
     border: 0;
-    background: var(--el-fill-color-lighter);
-    color: var(--el-text-color-primary);
+    background: transparent;
+    color: var(--loomora-text);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
 
     .bibleStatus {
       font-weight: 400;
-      color: var(--el-text-color-secondary);
+      color: var(--loomora-text-muted);
     }
 
     .toggleText {
@@ -233,7 +235,7 @@ async function save() {
 
   .bibleBody {
     padding: 14px;
-    border-top: 1px solid var(--el-border-color-lighter);
+    border-top: 1px solid var(--loomora-border);
   }
 
   .bibleGrid {
@@ -253,7 +255,7 @@ async function save() {
 
     label {
       font-size: 12px;
-      color: var(--el-text-color-secondary);
+      color: var(--loomora-text-muted);
     }
   }
 
@@ -264,12 +266,18 @@ async function save() {
   }
 
   .scriptInput {
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
 
   .footerActions {
     display: flex;
     justify-content: flex-end;
+  }
+
+  @media (max-width: 768px) {
+    .bibleGrid {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

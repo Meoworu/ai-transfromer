@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T13:43:30Z",
+  "title": "Design System: Loomora Studio",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Terracotta Ember",
+        "canonical": "#d96b43",
+        "tonalRamp": ["#2a130b", "#4a2214", "#70341f", "#9e492b", "#d96b43", "#e67f58", "#f1a68a", "#fae0d6"]
+      },
+      "canvas-deep": {
+        "role": "neutral",
+        "displayName": "Obsidian Deep",
+        "canonical": "#0d0e11",
+        "tonalRamp": ["#08090b", "#0d0e11", "#14161a", "#1c1f26", "#282c36", "#3a404f", "#6b7280", "#d1d5db"]
+      },
+      "surface-base": {
+        "role": "neutral",
+        "displayName": "Graphite Base",
+        "canonical": "#14161a",
+        "tonalRamp": ["#0b0c0f", "#14161a", "#1c1f26", "#242832", "#313644", "#4b5263", "#8890a0", "#e5e7eb"]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Slate Raised",
+        "canonical": "#1c1f26",
+        "tonalRamp": ["#111318", "#1c1f26", "#242832", "#2f3441", "#42495a", "#656d80", "#a1a7b3", "#f2f3f5"]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Studio White",
+        "canonical": "#f2f3f5",
+        "tonalRamp": ["#1c1f26", "#3a404f", "#6b7280", "#8d95a5", "#a1a7b3", "#c8cdd6", "#e2e5ea", "#f2f3f5"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "开场主标题与高优先级欢迎头图。" },
+      "headline": { "displayName": "Headline", "purpose": "工作区顶栏主标题。" },
+      "title": { "displayName": "Title", "purpose": "卡片标题、歌曲名与阶段标题。" },
+      "body": { "displayName": "Body", "purpose": "正文、歌词、剧本与表单输入。" },
+      "label": { "displayName": "Label / Timecode", "purpose": "等宽规格、分镜编号、时长与进度数字。" }
+    },
+    "shadows": [
+      { "name": "card-hover-lift", "value": "0 12px 28px rgb(0 0 0 / 38%)", "purpose": "项目卡片悬停上浮时的柔和景深。" },
+      { "name": "overlay-popover", "value": "0 18px 42px rgb(0 0 0 / 52%)", "purpose": "下拉菜单、模型选择浮层与模态弹窗。" },
+      { "name": "focus-ring", "value": "0 0 0 2px rgb(217 107 67 / 42%)", "purpose": "键盘焦点与输入框激活光环。" }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "卡片悬停、按钮状态与侧栏折叠过渡。" },
+      { "name": "duration-fast", "value": "160ms", "purpose": "按钮、输入焦点与菜单显隐。" },
+      { "name": "duration-normal", "value": "220ms", "purpose": "卡片抬升与阶段面板切换。" }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "每屏主行动按钮（如 AI 生成剧本、批量生成、合成 MV）。",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">AI 生成剧本</button>",
+      "css": ".ds-btn-primary { background: #d96b43; color: #f2f3f5; border: none; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.16s, transform 0.16s; } .ds-btn-primary:hover { background: #e67f58; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(217 107 67 / 42%); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "次级操作按钮（如重试失败项、从资产库引入）。",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">仅重试失败项</button>",
+      "css": ".ds-btn-secondary { background: #1c1f26; color: #f2f3f5; border: 1px solid #3a404f; border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.16s, border-color 0.16s; } .ds-btn-secondary:hover { background: #242832; border-color: #d96b43; }"
+    },
+    {
+      "name": "Dark Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "微内凹暗室输入框，用于歌词、剧本与提示词编辑。",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"补充想法（选填）...\" />",
+      "css": ".ds-input { width: 280px; background: #0d0e11; color: #f2f3f5; border: 1px solid #282c36; border-radius: 10px; padding: 10px 12px; font-size: 14px; transition: border-color 0.16s, box-shadow 0.16s; } .ds-input::placeholder { color: #6b7280; } .ds-input:focus { outline: none; border-color: #d96b43; box-shadow: 0 0 0 2px rgb(217 107 67 / 42%); }"
+    },
+    {
+      "name": "Project Card",
+      "kind": "card",
+      "refersTo": "card-project",
+      "description": "MV 与画布项目展示卡片，媒体画幅居上、等宽元信息居下。",
+      "html": "<article class=\"ds-project-card\"><div class=\"ds-project-cover\">16:9 PREVIEW</div><div class=\"ds-project-body\"><div class=\"ds-project-title\">夜曲 · 国漫2.5D</div><div class=\"ds-project-meta\">16:9 · 1080p · 60s · 视频制作</div></div></article>",
+      "css": ".ds-project-card { width: 240px; overflow: hidden; background: #1c1f26; border: 1px solid #282c36; border-radius: 18px; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; } .ds-project-card:hover { transform: translateY(-2px); border-color: rgb(217 107 67 / 45%); box-shadow: 0 12px 28px rgb(0 0 0 / 38%); } .ds-project-cover { height: 132px; background: #0d0e11; color: #6b7280; display: grid; place-items: center; font-family: ui-monospace, monospace; font-size: 12px; } .ds-project-body { padding: 14px 16px; border-top: 1px solid #282c36; } .ds-project-title { color: #f2f3f5; font-size: 15px; font-weight: 600; } .ds-project-meta { margin-top: 4px; color: #a1a7b3; font-size: 12px; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Sidebar Active Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "左侧常驻导航激活态胶囊。",
+      "html": "<button class=\"ds-nav-active\" type=\"button\">MV制作</button>",
+      "css": ".ds-nav-active { width: 188px; text-align: left; background: #3b251d; color: #e67f58; border: 1px solid rgb(217 107 67 / 28%); border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Obsidian Cutting Room（黑曜石剪辑室）",
+    "overview": "Loomora Studio 是一套专为 AI 图片生成、多阶段 MV 制作与自由画布创作打造的深色专业影视剪辑工作台设计系统。它摒弃早期浅暖纸张背景对高饱和视觉素材的色彩干扰，改用低反射、极克制的黑曜石与冷石墨多层暗面，让用户生成的每一张角色设定图、分镜首帧与视频成片都像在专业调色监视器上一样准确、通透、跃然屏上。",
+    "keyCharacteristics": [
+      "暗室衬画：四级低饱和深灰层次构建自然景深，绝不使用纯黑与纯白硬撞。",
+      "陶土暖焰单强调色：全屏仅保留单一品牌强调色，与状态色清晰区隔。",
+      "影视级数字规范：时长、分辨率、比例、分镜编号与进度统一等宽对齐。",
+      "步骤即节奏：顶部聚焦控制 + 主画幅预览 + 底部明确推进的稳定空间语法。"
+    ],
+    "rules": [
+      {
+        "name": "The One Ember Rule",
+        "body": "主强调色（Terracotta Ember）在任意单屏中的视觉面积不得超过 10%，且同一视图区域内只允许存在 1 个最高优先级的主操作按钮；它的克制正是引导力的来源。",
+        "section": "colors"
+      },
+      {
+        "name": "The Media-First Contrast Rule",
+        "body": "所有图片、资产预览、分镜首帧与视频播放器容器一律置于最深层 canvas-deep 底板上，禁止在媒体周围叠加彩色渐变或高饱和装饰边框，避免干扰创作者判断画面色彩与曝光。",
+        "section": "colors"
+      },
+      {
+        "name": "The Timecode Tabular Rule",
+        "body": "所有时长、分辨率、比例、进度百分比和分镜序号必须启用 font-variant-numeric: tabular-nums（优先使用等宽 Label 字体），确保批量任务进度刷新与分镜列表纵向对齐不抖动。",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal Layering Rule",
+        "body": "静态卡片与面板依靠 surface-raised 与 1px border-subtle 建立层级，禁止给静止面板堆叠厚重投影；仅在悬停、拖拽或弹出浮层时释放阴影。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 严格通过四级暗色表面（canvas-deep / surface-base / surface-raised / surface-hover）区分层级，并用 1px border-subtle 保持利落边界。",
+      "Do 让图片、分镜首帧与视频预览占据页面最大视觉焦点，并将高频控制项收束在紧凑单行控制条内。",
+      "Do 为所有 AI 生成、批量处理与 FFmpeg 合成按钮提供明确的 loading 态与单项进度反馈。",
+      "Do 默认折叠高阶配置（如「画面风格设定」），先让用户 1 步拿到结果再按需展开微调。"
+    ],
+    "donts": [
+      "Don't 在暗色工作台中使用刺眼纯黑 #000000 或纯白 #ffffff 大面积背景，避免视觉眩光。",
+      "Don't 在同一页面区域放置多个主强调色实心按钮，违反 The One Ember Rule。",
+      "Don't 在面向创作者的界面中展示 New API、newApi、模型供应商内部 ID 或晦涩工程术语。",
+      "Don't 在媒体缩略图或视频画面周围叠加霓虹发光渐变或花哨装饰动画。"
+    ]
+  }
+}

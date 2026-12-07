@@ -1,25 +1,34 @@
 html:root {
-  --loomora-surface: #f8f5ef;
-  --loomora-surface-raised: #fffdfa;
-  --loomora-canvas: #eee9df;
-  --loomora-border: #e4ddd2;
-  --loomora-text: #2c2925;
-  --loomora-text-muted: #746e65;
-  --loomora-background-ink: #b85c3b;
-  --loomora-canvas-dot: #d7b6aa;
-  --loomora-font-title: "Iowan Old Style", "Baskerville", "Songti SC", "STSong", Georgia, serif;
-  --loomora-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --loomora-font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
-  --el-color-primary: #b85c3b;
+  --loomora-surface: #14161a;
+  --loomora-surface-raised: #1c1f26;
+  --loomora-surface-hover: #242832;
+  --loomora-canvas: #0d0e11;
+  --loomora-border: #282c36;
+  --loomora-border-strong: #3a404f;
+  --loomora-text: #f2f3f5;
+  --loomora-text-muted: #a1a7b3;
+  --loomora-text-subtle: #6b7280;
+  --loomora-ember-muted: #3b251d;
+  --loomora-background-ink: #d96b43;
+  --loomora-canvas-dot: #4a2c22;
+  --loomora-font-title: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --loomora-font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --loomora-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --el-color-primary: #d96b43;
   --el-font-family: var(--loomora-font-body);
   --td-font-family: var(--loomora-font-body);
   --el-bg-color: var(--loomora-surface);
+  --el-bg-color-page: var(--loomora-canvas);
   --el-bg-color-overlay: var(--loomora-surface-raised);
   --el-text-color-primary: var(--loomora-text);
   --el-text-color-regular: var(--loomora-text);
   --el-text-color-secondary: var(--loomora-text-muted);
+  --el-text-color-placeholder: var(--loomora-text-subtle);
   --el-border-color: var(--loomora-border);
-  --ui-radius: 8px;
+  --el-border-color-light: var(--loomora-border);
+  --el-border-color-lighter: var(--loomora-border);
+  --el-border-color-darker: var(--loomora-border-strong);
+  --ui-radius: 10px;
   --ui-radius-small: calc(var(--ui-radius) * 0.5);
   --ui-radius-large: calc(var(--ui-radius) * 1.5);
   --el-border-radius-base: var(--ui-radius);
@@ -56,10 +65,55 @@ html:root {
   .el-tag { --el-tag-border-radius: var(--ui-radius-small); }
 }
 
+html.dark {
+  --el-fill-color: var(--loomora-surface-hover);
+  --el-fill-color-light: var(--loomora-surface-raised);
+  --el-fill-color-lighter: var(--loomora-canvas);
+  --el-fill-color-blank: var(--loomora-surface-raised);
+  --el-mask-color: rgb(13 14 17 / 78%);
+  --el-color-success: #34c77b;
+  --el-color-warning: #e5a93c;
+  --el-color-danger: #e55353;
+
+  .el-card,
+  .el-dialog,
+  .el-popper,
+  .el-dropdown-menu {
+    background-color: var(--loomora-surface-raised);
+    border-color: var(--loomora-border);
+    color: var(--loomora-text);
+  }
+
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
+    background-color: var(--loomora-canvas);
+    box-shadow: 0 0 0 1px var(--loomora-border) inset;
+    color: var(--loomora-text);
+  }
+
+  .el-button--default:not(.is-text):not(.is-link) {
+    background-color: var(--loomora-surface-raised);
+    border-color: var(--loomora-border-strong);
+    color: var(--loomora-text);
+
+    &:hover:not(:disabled) {
+      background-color: var(--loomora-surface-hover);
+      border-color: var(--el-color-primary);
+    }
+  }
+}
+
 html:root body {
   background: var(--loomora-surface);
   color: var(--loomora-text);
   font-family: var(--loomora-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+  color: var(--loomora-text);
 }
 
 html:root :where(button, [role="button"]):focus-visible {

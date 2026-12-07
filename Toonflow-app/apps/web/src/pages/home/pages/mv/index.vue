@@ -205,7 +205,7 @@ onMounted(() => void load().catch(error => ElMessage.error(error instanceof Erro
   &:hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--loomora-border));
-    box-shadow: 0 14px 32px rgb(64 45 30 / 10%);
+    box-shadow: 0 12px 28px rgb(0 0 0 / 38%);
   }
 
   .mvEntry {
@@ -232,7 +232,7 @@ onMounted(() => void load().catch(error => ElMessage.error(error instanceof Erro
       width: 100%;
       height: 138px;
       overflow: hidden;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--el-color-primary) 12%, var(--el-fill-color-light)), var(--el-fill-color));
+      background: var(--loomora-canvas);
 
       .mvCoverImage {
         width: 100%;
@@ -271,13 +271,16 @@ onMounted(() => void load().catch(error => ElMessage.error(error instanceof Erro
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        font-family: var(--loomora-font-mono);
         font-size: 12px;
+        font-variant-numeric: tabular-nums;
         line-height: 1.5;
         color: var(--el-text-color-regular);
       }
 
       .mvTime {
         font-size: 12px;
+        font-variant-numeric: tabular-nums;
         line-height: 1.5;
         color: var(--el-text-color-secondary);
       }
