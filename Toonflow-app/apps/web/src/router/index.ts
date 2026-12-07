@@ -12,6 +12,8 @@ const legacySectionRoutes: Record<string, string> = {
   explore: "/explore",
   assets: "/assets",
   trumanMap: "/truman-map",
+  mvCreation: "/mv",
+  mvWorkflow: "/mv",
 };
 
 function resolveLegacySection(to: RouteLocationNormalized) {
@@ -74,6 +76,8 @@ const router = createRouter({
           name: "trumanMap",
           component: () => import("@/pages/home/pages/trumanMap/index.vue"),
         },
+        { path: "mv", name: "mvCreation", component: () => import("@/pages/home/pages/mv/index.vue") },
+        { path: "mv/:projectId", name: "mvWorkflow", component: () => import("@/pages/home/pages/mv/workflow.vue") },
       ],
     },
     {

@@ -1,0 +1,11 @@
+import type { StageState, WorkflowStageStatus } from "../workflow/types";
+export type MvStageId = "lyrics" | "script" | "assets" | "video" | "assemble";
+export type ItemGenerationStatus = "idle" | "queued" | "running" | "completed" | "failed";
+export type MvProjectSummary = { id: string; workflowType: "mv"; songName: string; style: string; aspectRatio: "16:9" | "9:16" | "1:1"; resolution: "720p" | "1080p"; durationSeconds: number; currentStage: MvStageId; stageStatuses: Record<MvStageId, WorkflowStageStatus>; coverPath?: string; createdAt: number; updatedAt: number };
+export type MvAudioAsset = { fileName: string; relativePath: string; mimeType: string; sizeBytes: number; durationSeconds?: number; uploadedAt: number };
+export type MvAssetCategory = "character" | "scene" | "prop";
+export type MvAssetItem = { id: string; category: MvAssetCategory; name: string; description: string; imagePath?: string; status: ItemGenerationStatus; error?: string; globalAssetPath?: string; updatedAt: number };
+export type MvShotItem = { id: string; order: number; title: string; lyricExcerpt?: string; visualPrompt: string; motionPrompt: string; durationSeconds: number; assetIds: string[]; keyframePath?: string; keyframeStatus: ItemGenerationStatus; keyframeError?: string; videoPath?: string; videoStatus: ItemGenerationStatus; videoError?: string; updatedAt: number };
+export type MvAssembleOutput = { status: ItemGenerationStatus; progress: number; videoPath?: string; durationSeconds?: number; hasAudioTrack: boolean; shotCount: number; error?: string; updatedAt?: number };
+export type MvModelPreferences = { textProviderId?: string; textModelId?: string; imageProviderId?: string; imageModelId?: string; videoProviderId?: string; videoModelId?: string };
+export type MvProject = MvProjectSummary & { stages: Record<MvStageId, StageState>; models: MvModelPreferences; lyrics: string; audio?: MvAudioAsset; script: string; assets: MvAssetItem[]; shots: MvShotItem[]; assemble: MvAssembleOutput };

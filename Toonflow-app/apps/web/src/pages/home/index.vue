@@ -59,7 +59,7 @@ import axios from "axios";
 import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconCompass, IconLayoutGrid, IconPhotoAi } from "@tabler/icons-vue";
+import { IconHome, IconCompass, IconLayoutGrid, IconPhotoAi, IconMovie } from "@tabler/icons-vue";
 import type { HomeAdvertisement, HomeAdvertisements } from "@toonflow/server/channel";
 import type { AgentAttachment } from "@/components/agent/types";
 import logoUrl from "@toonflow/assets/loomora.svg";
@@ -89,16 +89,19 @@ const sectionPaths: Record<string, string> = {
   explore: "/explore",
   assets: "/assets",
   trumanMap: "/truman-map",
+  mvCreation: "/mv",
+  mvWorkflow: "/mv",
 };
 const activeSection = computed(() => {
   const name = typeof route.name === "string" ? route.name : "home";
-  return name;
+  return name === "mvWorkflow" ? "mvCreation" : name;
 });
 const homeSections = computed(() => [
   { id: "home", label: "首页", icon: IconHome },
   ...(currentUser.value?.role !== "user" ? [{ id: "imageCreation", label: "图片创作", icon: IconPhotoAi }] : []),
   { id: "canvasCreation", label: "画布创作", icon: IconLayoutGrid },
   { id: "explore", label: "探索", icon: IconCompass },
+  { id: "mvCreation", label: "MV制作", icon: IconMovie },
 ]);
 const pageLifetime = new AbortController();
 const creating = ref(false);
