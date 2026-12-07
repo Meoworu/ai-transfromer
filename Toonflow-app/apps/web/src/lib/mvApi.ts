@@ -22,8 +22,28 @@ export async function listMvModels(): Promise<MvModelCatalog> {
     video: media.filter(item => item.type === "video"),
   };
 }
-export async function mvPost<T = any>(path: string, data?: unknown) { return (await axios.post(`/api/mv/${path}`, data)).data.data as T; }
-export async function mvPut<T = any>(path: string, data?: unknown) { return (await axios.put(`/api/mv/${path}`, data)).data.data as T; }
-export async function mvDelete<T = any>(path: string) { return (await axios.delete(`/api/mv/${path}`)).data.data as T; }
-export async function mvGet<T = any>(path: string) { return (await axios.get(`/api/mv/${path}`)).data.data as T; }
+const workspaceHeaders = { "x-toonflow-workspace": "1" };
+function unwrapError(error: unknown): never {
+  if (axios.isAxiosError<{ message?: unknown }>(error)) {
+    const message = error.response?.data?.message;
+    if (typeof message === "string" && message) throw Object.assign(new Error(message), { status: error.response?.status });
+  }
+  throw error;
+}
+export async function mvPost<T = any>(path: string, data?: unknown) {
+  try { return (await axios.post(`/api/mv/${path}`, data, { headers: workspaceHeaders, timeout: 180000 })).data.data as T; }
+  catch (error) { unwrapError(error); }
+}
+export async function mvPut<T = any>(path: string, data?: unknown) {
+  try { return (await axios.put(`/api/mv/${path}`, data, { headers: workspaceHeaders, timeout: 60000 })).data.data as T; }
+  catch (error) { unwrapError(error); }
+}
+export async function mvDelete<T = any>(path: string) {
+  try { return (await axios.delete(`/api/mv/${path}`, { headers: workspaceHeaders, timeout: 30000 })).data.data as T; }
+  catch (error) { unwrapError(error); }
+}
+export async function mvGet<T = any>(path: string) {
+  try { return (await axios.get(`/api/mv/${path}`, { headers: workspaceHeaders, timeout: 30000 })).data.data as T; }
+  catch (error) { unwrapError(error); }
+}
 export const mvMedia = (projectId: string, path: string, download = false) => `/api/mv/media?projectId=${encodeURIComponent(projectId)}&path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
