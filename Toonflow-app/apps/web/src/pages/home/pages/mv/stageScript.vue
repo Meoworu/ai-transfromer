@@ -1,7 +1,7 @@
 <template>
   <section class="stage">
     <header class="stageHeader">
-      <h2>2. AI改写剧本</h2>
+      <h2>2. MV剧本生成</h2>
       <p class="stageHint">选好情绪和风格方向后直接点「AI 生成剧本」，色调、光影和镜头节奏会由 AI 自动生成。</p>
     </header>
 
@@ -64,7 +64,7 @@
 
     <el-input v-model="script" class="scriptInput" type="textarea" :rows="14" placeholder="点击上方「AI 生成剧本」后，这里会展示生成的 MV 视觉剧本，你也可以直接修改" />
     <div class="footerActions">
-      <el-button type="primary" :loading="saving" @click="save">保存剧本</el-button>
+      <el-button type="primary" :loading="saving" @click="save">保存剧本并下一步</el-button>
     </div>
   </section>
 </template>
@@ -76,7 +76,7 @@ import { mvPost, mvPut, type MvCreativeDirection, type MvDirectorBible, type MvM
 import mvModelSelect from "./mvModelSelect.vue";
 
 const props = defineProps<{ project: MvProject; models: MvModelCatalog }>();
-const emit = defineEmits<{ refresh: [] }>();
+const emit = defineEmits<{ refresh: []; next: [] }>();
 
 const moodPresets = ["治愈温暖", "孤独忧郁", "热血燃情", "怀旧伤感", "梦幻空灵", "暗黑悬疑"];
 const narrativeModes = [
@@ -157,6 +157,7 @@ async function save() {
     });
     emit("refresh");
     ElMessage.success("已保存");
+    emit("next");
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : "保存失败");
   } finally {

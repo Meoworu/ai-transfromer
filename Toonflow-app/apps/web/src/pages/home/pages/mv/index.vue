@@ -73,7 +73,7 @@ const activeMenuId = ref("");
 const dialogRef = ref<InstanceType<typeof createProjectDialog>>();
 const stageLabels: Record<string, string> = {
   lyrics: "原始歌词",
-  script: "AI改写",
+  script: "MV剧本生成",
   assets: "资产提取生成",
   video: "视频制作",
   assemble: "合成MV",

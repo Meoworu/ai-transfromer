@@ -5,7 +5,7 @@ export const mvWorkflow: WorkflowDefinition<MvStageId> = {
   type: "mv", version: 1,
   stages: [
     { id: "lyrics", label: "原始歌词", dependsOn: [] },
-    { id: "script", label: "AI改写", dependsOn: ["lyrics"] },
+    { id: "script", label: "MV剧本生成", dependsOn: ["lyrics"] },
     { id: "assets", label: "资产提取生成", dependsOn: ["script"] },
     { id: "video", label: "视频制作", dependsOn: ["assets"] },
     { id: "assemble", label: "合成MV", dependsOn: ["video"] },
