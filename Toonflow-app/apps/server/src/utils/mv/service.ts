@@ -7,6 +7,7 @@ import * as capabilities from "../workflow/capabilities";
 import { updateStage } from "../workflow/engine";
 import { mvWorkflow } from "./definition";
 import * as store from "./store";
+import type { CreativeDirection, DirectorVisualBible } from "../workflow/types";
 import type { MvAssetCategory, MvAssetItem, MvProject, MvShotItem } from "./types";
 import u from "@/utils";
 
@@ -35,13 +36,70 @@ export async function saveLyrics(id: string, lyrics: string, models?: { textProv
   if (models) project.models = { ...project.models, ...models };
   return store.writeProject(project, "lyrics");
 }
-export async function rewriteScript(id: string, providerId: string, modelId: string, instruction?: string) {
-  const project = await store.getProject(id); if (!project.lyrics.trim()) throw fail("请先保存原始歌词");
-  project.script = await capabilities.adaptScript(project, providerId, modelId, instruction);
-  rememberModel(project, "text", providerId, modelId); return store.writeProject(project, "script");
+function sanitizeDirection(input: CreativeDirection): CreativeDirection {
+  return {
+    mood: String(input.mood ?? "").trim().slice(0, 60),
+    narrativeMode: input.narrativeMode,
+    ...(input.directorNotes?.trim() ? { directorNotes: input.directorNotes.trim().slice(0, 1000) } : {}),
+  };
 }
-export async function saveScript(id: string, script: string) {
-  if (!script.trim()) throw fail("剧本不能为空"); const project = await store.getProject(id); project.script = script; return store.writeProject(project, "script");
+function sanitizeBible(input: Partial<DirectorVisualBible>): DirectorVisualBible {
+  return {
+    themeAndArc: String(input.themeAndArc ?? "").trim().slice(0, 2000),
+    colorAndLighting: String(input.colorAndLighting ?? "").trim().slice(0, 1000),
+    worldSetting: String(input.worldSetting ?? "").trim().slice(0, 1000),
+    coreMetaphors: String(input.coreMetaphors ?? "").trim().slice(0, 1000),
+    cameraStrategy: String(input.cameraStrategy ?? "").trim().slice(0, 1000),
+    updatedAt: Date.now(),
+  };
+}
+function hasBibleContent(bible?: Partial<DirectorVisualBible>) {
+  if (!bible) return false;
+  return [bible.themeAndArc, bible.colorAndLighting, bible.worldSetting, bible.coreMetaphors, bible.cameraStrategy]
+    .some(value => typeof value === "string" && value.trim().length > 0);
+}
+export async function rewriteScript(
+  id: string,
+  providerId: string,
+  modelId: string,
+  options?: { instruction?: string; mode?: "all" | "scriptOnly"; creativeDirection?: CreativeDirection; directorBible?: Partial<DirectorVisualBible> },
+) {
+  const project = await store.getProject(id);
+  if (!project.lyrics.trim()) throw fail("请先保存原始歌词");
+  const nextDirection = options?.creativeDirection ? sanitizeDirection(options.creativeDirection) : project.creativeDirection;
+  const nextBible = options?.directorBible ? sanitizeBible(options.directorBible) : project.directorBible;
+  const draft: MvProject = { ...project, ...(nextDirection ? { creativeDirection: nextDirection } : {}), ...(nextBible ? { directorBible: nextBible } : {}) };
+  const mode = options?.mode ?? "all";
+  if (mode === "scriptOnly") {
+    if (!hasBibleContent(draft.directorBible)) throw fail("请先生成或填写导演视觉圣经");
+    const script = await capabilities.adaptScript(draft, providerId, modelId, options?.instruction);
+    project.creativeDirection = nextDirection;
+    project.directorBible = nextBible;
+    project.script = script;
+  } else {
+    const generated = await capabilities.generateDirectorBibleAndScript(draft, providerId, modelId, options?.instruction);
+    project.creativeDirection = nextDirection;
+    project.directorBible = generated.directorBible;
+    project.script = generated.script;
+  }
+  rememberModel(project, "text", providerId, modelId);
+  return store.writeProject(project, "script");
+}
+export async function saveScript(
+  id: string,
+  payload: { script?: string; creativeDirection?: CreativeDirection; directorBible?: Partial<DirectorVisualBible> },
+) {
+  if (payload.script === undefined && payload.creativeDirection === undefined && payload.directorBible === undefined) {
+    throw fail("请提供要保存的剧本或导演视觉圣经内容");
+  }
+  if (payload.script !== undefined && !payload.script.trim() && payload.creativeDirection === undefined && payload.directorBible === undefined) {
+    throw fail("剧本不能为空");
+  }
+  const project = await store.getProject(id);
+  if (payload.creativeDirection !== undefined) project.creativeDirection = sanitizeDirection(payload.creativeDirection);
+  if (payload.directorBible !== undefined) project.directorBible = sanitizeBible(payload.directorBible);
+  if (payload.script !== undefined) project.script = payload.script;
+  return store.writeProject(project, "script");
 }
 export async function extractAssets(id: string, providerId: string, modelId: string) {
   const project = await store.getProject(id); if (!project.script.trim()) throw fail("请先生成或保存剧本");
@@ -64,7 +122,8 @@ export async function generateAssets(id: string, providerId: string, modelId: st
     await store.updateProject(id, current => { target = current.assets.find(asset => asset.id === item.id); if (target) { target.status = "running"; delete target.error; } });
     if (!target) return;
     try {
-      const prompt = `${project.style} 风格，${target.name}，${target.description}`;
+      const visualAnchor = capabilities.buildVisualBibleContext(project.directorBible, "visual");
+      const prompt = `${project.style} 风格，${target.name}，${target.description}${visualAnchor ? `；${visualAnchor.replace(/\n/g, "；")}` : ""}`;
       const imagePath = await capabilities.generateAssetImage(store.getProjectDirectory(id), prompt, providerId, modelId, `assets/${target.id}.png`, { ratio: project.aspectRatio });
       await store.updateProject(id, current => {
         const done = current.assets.find(asset => asset.id === target!.id);
@@ -120,7 +179,8 @@ export async function generateShotItems(id: string, providerId: string, modelId:
         const path = `keyframes/${target.id}.png`;
         await mkdir(join(directory, "keyframes"), { recursive: true });
         const assetContext = referenceAssets.length ? `；参考资产：${referenceAssets.map(asset => `${asset.name}(${asset.description})`).join("，")}` : "";
-        const prompt = `${project.style} 风格，${target.visualPrompt}${assetContext}`;
+        const visualAnchor = capabilities.buildVisualBibleContext(project.directorBible, "visual");
+        const prompt = `${project.style} 风格，${target.visualPrompt}${assetContext}${visualAnchor ? `；${visualAnchor.replace(/\n/g, "；")}` : ""}`;
         const references: MediaReference[] = referenceAssets.map(asset => ({ path: asset.imagePath!, mimeType: capabilities.detectMediaMimeType(asset.imagePath!) }));
         const keyframePath = await capabilities.generateShotKeyframe(directory, prompt, providerId, modelId, path, { ratio: project.aspectRatio, images: references });
         await store.updateProject(id, current => {
@@ -131,7 +191,9 @@ export async function generateShotItems(id: string, providerId: string, modelId:
       } else {
         const path = `videos/${target.id}.mp4`;
         await mkdir(join(directory, "videos"), { recursive: true });
-        const videoPath = await capabilities.generateShotVideo(directory, target.motionPrompt || target.visualPrompt, target.keyframePath!, providerId, modelId, path, target.durationSeconds, { ratio: project.aspectRatio, resolution: project.resolution });
+        const motionAnchor = capabilities.buildVisualBibleContext(project.directorBible, "motion");
+        const motionPrompt = `${target.motionPrompt || target.visualPrompt}${motionAnchor ? `；${motionAnchor.replace(/\n/g, "；")}` : ""}`;
+        const videoPath = await capabilities.generateShotVideo(directory, motionPrompt, target.keyframePath!, providerId, modelId, path, target.durationSeconds, { ratio: project.aspectRatio, resolution: project.resolution });
         await store.updateProject(id, current => {
           const shot = current.shots.find(row => row.id === target!.id);
           if (!shot) return;

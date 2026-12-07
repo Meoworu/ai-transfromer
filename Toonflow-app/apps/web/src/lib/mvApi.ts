@@ -1,8 +1,11 @@
 import axios from "axios";
 export type MvStageId = "lyrics" | "script" | "assets" | "video" | "assemble";
+export type MvNarrativeMode = "storyline" | "moodboard" | "performanceMix";
+export type MvCreativeDirection = { mood: string; narrativeMode: MvNarrativeMode; directorNotes?: string };
+export type MvDirectorBible = { themeAndArc: string; colorAndLighting: string; worldSetting: string; coreMetaphors: string; cameraStrategy: string; updatedAt?: number };
 export type MvAsset = { id: string; category: "character" | "scene" | "prop"; name: string; description: string; imagePath?: string; status: string; error?: string; globalAssetPath?: string; updatedAt: number };
 export type MvShot = { id: string; order: number; title: string; lyricExcerpt?: string; visualPrompt: string; motionPrompt: string; durationSeconds: number; assetIds: string[]; keyframePath?: string; keyframeStatus: string; keyframeError?: string; videoPath?: string; videoStatus: string; videoError?: string; updatedAt: number };
-export type MvProject = { id: string; songName: string; style: string; aspectRatio: string; resolution: string; durationSeconds: number; currentStage: MvStageId; stageStatuses: Record<MvStageId, string>; stages: Record<MvStageId, { status: string; outputRevision: number }>; models: Record<string, string>; lyrics: string; audio?: { fileName: string; relativePath: string; durationSeconds?: number }; script: string; assets: MvAsset[]; shots: MvShot[]; assemble: { status: string; progress: number; videoPath?: string; error?: string; shotCount: number; hasAudioTrack: boolean }; }
+export type MvProject = { id: string; songName: string; style: string; aspectRatio: string; resolution: string; durationSeconds: number; currentStage: MvStageId; stageStatuses: Record<MvStageId, string>; stages: Record<MvStageId, { status: string; outputRevision: number }>; models: Record<string, string>; lyrics: string; audio?: { fileName: string; relativePath: string; durationSeconds?: number }; creativeDirection?: MvCreativeDirection; directorBible?: MvDirectorBible; script: string; assets: MvAsset[]; shots: MvShot[]; assemble: { status: string; progress: number; videoPath?: string; error?: string; shotCount: number; hasAudioTrack: boolean }; }
 export type MvModelOption = { providerId: string; providerLabel?: string; modelId: string; label?: string; type?: "image" | "video" | "audio" };
 export type MvModelCatalog = { text: MvModelOption[]; image: MvModelOption[]; video: MvModelOption[] };
 export async function listMvModels(): Promise<MvModelCatalog> {
